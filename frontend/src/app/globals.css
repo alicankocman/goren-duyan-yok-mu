@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+/* Gören Duyan Yok Mu? — tasarim degerleri (LinkedIn esinli arayuz) */
+@theme {
+  --color-page: #f4f2ee;
+  --color-line: #e0dfdc;
+  --color-ink: rgb(0 0 0 / 0.9);
+  --color-muted: rgb(0 0 0 / 0.6);
+  --color-brand: #0a66c2;
+  --color-brand-dark: #004182;
+  --color-brand-soft: #e8f1fb;
+  --color-danger: #cc1016;
+  --color-danger-soft: #fdecec;
+  --color-success: #057642;
+  --color-success-soft: #e6f4ea;
+  --color-warn: #915907;
+  --color-warn-soft: #fdf3e1;
+
+  --font-sans: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Fira Sans', Ubuntu, Oxygen, sans-serif;
+  --shadow-card: 0 0 0 1px rgb(140 140 140 / 0.2);
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.18);
+
+  /* Orijinal tasarimdaki kirilma noktalari: 760px (mobil) ve 1100px (sag panel) */
+  --breakpoint-md: 760px;
+  --breakpoint-lg: 1100px;
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html, body { margin: 0; }
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font: 14px/1.43 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a:hover { text-decoration: underline; }
+  button:not(:disabled), [role='button']:not(:disabled), label[for] { cursor: pointer; }
+  img { max-width: 100%; }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }

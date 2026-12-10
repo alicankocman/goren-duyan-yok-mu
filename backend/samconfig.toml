@@ -1,0 +1,21 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "goren-duyan-yok-mu-prod"
+
+[default.deploy.parameters]
+region = "eu-central-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = "Stage=\"prod\" AllowedOrigin=\"*\""
+
+[dev.global.parameters]
+stack_name = "goren-duyan-yok-mu-dev"
+
+[dev.deploy.parameters]
+region = "eu-central-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = false
+parameter_overrides = "Stage=\"dev\" AllowedOrigin=\"*\""
