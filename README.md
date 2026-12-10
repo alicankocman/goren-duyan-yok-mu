@@ -1,0 +1,1 @@
+# goren-duyan-yok-mu
