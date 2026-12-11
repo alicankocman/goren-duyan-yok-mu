@@ -15,6 +15,12 @@ import { Icon } from './ui/Icon';
 
 const profileCover = 'h-[4.25rem] bg-linear-to-br from-[#8aa6c8] via-[#4a7ab8] to-brand';
 
+/** Sol kartta bio: tek satır önizleme; tam metin profil sayfasında */
+function bioPreviewLine(bio: string) {
+  const line = bio.split(/\r?\n/).map((s) => s.trim()).find(Boolean) ?? bio.trim();
+  return line.replace(/\s+/g, ' ');
+}
+
 function MiniStat({ label, value }: { label: string; value: string | number }) {
   return (
     <p className="min-w-0 flex-1 py-2.5 text-center">
@@ -25,9 +31,9 @@ function MiniStat({ label, value }: { label: string; value: string | number }) {
 }
 
 export function ProfileCard() {
-  const { user, profile, supports } = useAuth();
+  const { user, profile } = useAuth();
   const { openCreate, statsVersion } = useShell();
-  const [myCounts, setMyCounts] = useState<{ total: number; active: number } | null>(null);
+  const [myCounts, setMyCounts] = useState<{ total: number; active: number; support: number } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -42,6 +48,7 @@ export function ProfileCard() {
         setMyCounts({
           total: posts.length,
           active: posts.filter((p) => p.status === 'aktif').length,
+          support: posts.reduce((sum, p) => sum + (p.supportCount || 0), 0),
         });
       })
       .catch(() => {
@@ -74,38 +81,48 @@ export function ProfileCard() {
   const bio = profile?.bio?.trim();
   const ilanLabel = myCounts === null ? '…' : String(myCounts.total);
   const aktifLabel = myCounts === null ? '…' : String(myCounts.active);
+  const destekLabel = myCounts === null ? '…' : String(myCounts.support);
 
   return (
-    <Card className="overflow-hidden text-center">
+    <Card className="w-full min-w-0 overflow-hidden text-center">
       <div className={profileCover} />
-      <div className="border-b border-line px-3 pb-3">
+      <div className="min-w-0 border-b border-line px-3 pb-3">
         <Link href="/profil/" className="-mt-[2.35rem] mb-1.5 inline-block hover:no-underline">
           <Avatar name={name} src={profile?.avatar} size={74} ring />
         </Link>
-        <Link href="/profil/" className="block text-[15px] font-semibold leading-snug hover:underline">
+        <Link href="/profil/" className="block truncate text-[15px] font-semibold leading-snug hover:underline">
           {name}
         </Link>
         {headline ? (
-          <p className="mx-auto mt-1 max-w-[200px] text-xs leading-snug text-muted">{headline}</p>
+          <p className="mx-auto mt-1 max-w-full truncate px-0.5 text-xs text-muted">{headline}</p>
         ) : (
           <Link href="/profil/" className="mt-1 inline-block text-xs font-semibold text-brand hover:underline">
             Tanıtım ekle
           </Link>
         )}
         {profile?.city && (
-          <p className="mt-1.5 inline-flex items-center justify-center gap-0.5 text-xs text-muted">
-            <Icon name="pin" size={12} />
-            {profile.city}
+          <p className="mt-1.5 flex items-center justify-center gap-0.5 text-xs text-muted">
+            <Icon name="pin" size={12} className="shrink-0" />
+            <span className="truncate">{profile.city}</span>
           </p>
         )}
         {bio && (
-          <p className="mt-2 line-clamp-2 text-left text-[11px] leading-relaxed text-muted">{bio}</p>
+          <Link
+            href="/profil/"
+            title={bio}
+            className="mx-auto mt-2 block max-w-full rounded-md bg-[#eef3f8] px-2 py-1.5 text-[11px] leading-tight text-muted hover:bg-[#e3ecf5] hover:no-underline"
+          >
+            <span className="block truncate">{bioPreviewLine(bio)}</span>
+            {(bio.includes('\n') || bio.length > 48) && (
+              <span className="mt-0.5 block text-[10px] font-semibold text-brand">Profilde oku →</span>
+            )}
+          </Link>
         )}
       </div>
       <div className="flex divide-x divide-line border-b border-line">
         <MiniStat label="İlan" value={ilanLabel} />
         <MiniStat label="Aktif" value={aktifLabel} />
-        <MiniStat label="Destek" value={supports.size} />
+        <MiniStat label="Destek" value={destekLabel} />
       </div>
       <div className="grid grid-cols-2 divide-x divide-line">
         <Link
@@ -183,7 +200,7 @@ export function RightRail() {
           </li>
           <li className="rounded-md bg-success-soft px-1 py-2">
             <b className="block text-[21px] tabular-nums text-success">{stats?.resolved ?? '–'}</b>
-            <span className="text-[11px] text-muted">mutlu son</span>
+            <span className="text-[11px] text-muted">çözülen</span>
           </li>
           <li className="rounded-md bg-brand-soft/40 px-1 py-2">
             <b className="block text-[21px] tabular-nums text-brand">{stats?.total ?? '–'}</b>

@@ -131,7 +131,7 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
               {profile.bio && <p className="mt-3 whitespace-pre-wrap">{profile.bio}</p>}
               <div className="mt-3 flex gap-5 font-semibold text-brand">
                 <span><b>{posts.length}</b> ilan</span>
-                <span><b>{countBy('cozuldu')}</b> mutlu son</span>
+                <span><b>{countBy('cozuldu')}</b> çözülen</span>
                 <span><b>{posts.reduce((a, p) => a + (p.supportCount || 0), 0)}</b> destek</span>
               </div>
             </>
@@ -155,20 +155,22 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
         </div>
       </Card>
 
-      <Card className="flex px-2">
-        <button type="button" className={tabBtn(tab === 'aktif')} onClick={() => setTab('aktif')}>Aktif ilanlar ({countBy('aktif')})</button>
-        <button type="button" className={tabBtn(tab === 'cozuldu')} onClick={() => setTab('cozuldu')}>Çözülenler ({countBy('cozuldu')})</button>
-      </Card>
-
-      {shown.map((p) => (
-        <PostCard
-          key={p.id}
-          post={p}
-          onChange={(np) => setData((d) => d && { ...d, posts: d.posts.map((x) => (x.id === np.id ? np : x)) })}
-          onDelete={(pid) => setData((d) => d && { ...d, posts: d.posts.filter((x) => x.id !== pid) })}
-        />
-      ))}
-      {!shown.length && <Card className="px-4 py-8 text-center"><p className="m-0 text-muted">Burada henüz ilan yok.</p></Card>}
+      <div className="mx-auto w-full max-w-[555px]">
+        <Card className="mb-1 flex px-2">
+          <button type="button" className={tabBtn(tab === 'aktif')} onClick={() => setTab('aktif')}>Aktif ilanlar ({countBy('aktif')})</button>
+          <button type="button" className={tabBtn(tab === 'cozuldu')} onClick={() => setTab('cozuldu')}>Çözülenler ({countBy('cozuldu')})</button>
+        </Card>
+        {shown.map((p) => (
+          <PostCard
+            key={p.id}
+            post={p}
+            galleryVariant="profile"
+            onChange={(np) => setData((d) => d && { ...d, posts: d.posts.map((x) => (x.id === np.id ? np : x)) })}
+            onDelete={(pid) => setData((d) => d && { ...d, posts: d.posts.filter((x) => x.id !== pid) })}
+          />
+        ))}
+        {!shown.length && <Card className="px-4 py-8 text-center"><p className="m-0 text-muted">Burada henüz ilan yok.</p></Card>}
+      </div>
     </PageLayout>
   );
 }

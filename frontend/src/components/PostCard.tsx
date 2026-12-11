@@ -10,9 +10,11 @@ import { categoryOf, DETAIL_LABELS } from '@/lib/config';
 import type { CommentType, Post, PostComment } from '@/lib/types';
 import { cn, formatDate, formatMoney, postHref, timeAgo, userHref } from '@/lib/utils';
 import Comments from './Comments';
+import { PostImages, type PostGalleryVariant } from './PostImages';
 import { Avatar } from './ui/Avatar';
 import { Badge } from './ui/Badge';
 import { iconBtnClass, linkBtnClass } from './ui/Button';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Card } from './ui/Card';
 import { Icon } from './ui/Icon';
 
@@ -20,6 +22,8 @@ interface PostCardProps {
   post: Post;
   /** İlan detay sayfası: yorumlar açık, açıklama tam, telefon görünür */
   full?: boolean;
+  /** Profilde tek önizleme; akışta kolaj; detayda galeri (`full` ile de olur) */
+  galleryVariant?: PostGalleryVariant;
   initialComments?: PostComment[];
   onChange?: (p: Post) => void;
   onDelete?: (id: string) => void;
@@ -29,13 +33,22 @@ const chip = 'inline-flex items-center gap-1 rounded-full bg-[#eef3f8] px-2.5 py
 const action = 'flex flex-1 items-center justify-center gap-1.5 rounded px-1 py-2.5 font-semibold text-muted hover:bg-black/5 hover:text-ink';
 const dropdownLink = 'block w-full rounded p-2 text-left text-sm text-muted hover:bg-black/5 hover:text-ink';
 
-export default function PostCard({ post: initial, full = false, initialComments, onChange, onDelete }: PostCardProps) {
+export default function PostCard({
+  post: initial,
+  full = false,
+  galleryVariant,
+  initialComments,
+  onChange,
+  onDelete,
+}: PostCardProps) {
   const { refreshStats } = useShell();
   const [post, setPost] = useState(initial);
   const [showComments, setShowComments] = useState(full);
   const [commentMode, setCommentMode] = useState<CommentType>('yorum');
   const [expanded, setExpanded] = useState(full);
   const [menu, setMenu] = useState(false);
+  const [deleteAsk, setDeleteAsk] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
   const { user, supports, markSupport } = useAuth();
   const router = useRouter();
@@ -120,24 +133,24 @@ export default function PostCard({ post: initial, full = false, initialComments,
       alert(err instanceof Error ? err.message : 'İlan güncellenemedi');
     }
   };
-  const remove = async () => {
-    setMenu(false);
-    if (!confirm('Bu ilanı silmek istediğinize emin misiniz?')) return;
+  const confirmDelete = async () => {
+    setDeleting(true);
     try {
       await api.deletePost(post.id);
+      setDeleteAsk(false);
       onDelete?.(post.id);
       refreshStats();
       if (full) router.push('/');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'İlan silinemedi');
+    } finally {
+      setDeleting(false);
     }
   };
 
   const long = post.description.length > 260;
   const details = Object.entries(post.details || {}).filter(([, v]) => v);
   const resolved = post.status === 'cozuldu';
-  const totalImages = post.images?.length ?? 0;
-  const imgCount = Math.min(totalImages, 3);
   const showPhone = full && !!post.contactPhone && !!user;
 
   return (
@@ -171,7 +184,16 @@ export default function PostCard({ post: initial, full = false, initialComments,
                 ) : (
                   <button type="button" className={dropdownLink} onClick={() => setStatus('aktif')}>↩️ İlanı tekrar aç</button>
                 )}
-                <button type="button" className={cn(dropdownLink, 'hover:text-danger')} onClick={remove}>🗑️ İlanı sil</button>
+                <button
+                  type="button"
+                  className={cn(dropdownLink, 'hover:text-danger')}
+                  onClick={() => {
+                    setMenu(false);
+                    setDeleteAsk(true);
+                  }}
+                >
+                  🗑️ İlanı sil
+                </button>
               </div>
             )}
           </div>
@@ -206,35 +228,13 @@ export default function PostCard({ post: initial, full = false, initialComments,
         )}
       </div>
 
-      {imgCount > 0 && (
-        <div
-          className={cn(
-            'mt-1 grid gap-0.5 bg-line [&_img]:size-full [&_img]:max-h-[420px] [&_img]:object-cover',
-            imgCount === 2 && 'grid-cols-2',
-            imgCount === 3 && 'h-[360px] grid-cols-[2fr_1fr] grid-rows-2 [&>*]:min-h-0 [&>*:first-child]:row-span-2',
-          )}
-        >
-          {post.images.slice(0, 3).map((src, i) => (
-            <div key={i} className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`${post.title} fotoğraf ${i + 1}`} loading="lazy" />
-              {!full && i === 2 && totalImages > 3 && (
-                <Link href={postHref(post.id)} className="absolute inset-0 flex items-center justify-center bg-black/50 text-2xl font-semibold text-white hover:no-underline" aria-label={`${totalImages - 3} fotoğraf daha`}>
-                  +{totalImages - 3}
-                </Link>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      {full && totalImages > 3 && (
-        <div className="mt-0.5 grid grid-cols-3 gap-0.5">
-          {post.images.slice(3).map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt={`${post.title} fotoğraf ${i + 4}`} loading="lazy" className="aspect-square size-full object-cover" />
-          ))}
-        </div>
-      )}
+      <PostImages
+        postId={post.id}
+        title={post.title}
+        images={post.images ?? []}
+        variant={galleryVariant ?? (full ? 'detail' : 'feed')}
+        full={full}
+      />
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted">
         {post.supportCount > 0 && <span>💙 {post.supportCount} kişi destek oldu</span>}
@@ -269,6 +269,18 @@ export default function PostCard({ post: initial, full = false, initialComments,
           onAdded={(c) => update({ ...post, commentCount: post.commentCount + 1, sightingCount: (post.sightingCount || 0) + (c.type === 'gordum' ? 1 : 0) })}
         />
       )}
+
+      <ConfirmDialog
+        open={deleteAsk}
+        title="İlanı sil?"
+        description="Bu ilan kalıcı olarak kaldırılır. Yorumlar ve destekler de silinir; geri alınamaz."
+        cancelLabel="Vazgeç"
+        confirmLabel="Evet, sil"
+        danger
+        loading={deleting}
+        onCancel={() => !deleting && setDeleteAsk(false)}
+        onConfirm={confirmDelete}
+      />
     </Card>
   );
 }

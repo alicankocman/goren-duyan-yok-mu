@@ -10,6 +10,7 @@ import { Avatar } from './ui/Avatar';
 import { Button, iconBtnClass } from './ui/Button';
 import { Field, inputClass } from './ui/Field';
 import { Icon } from './ui/Icon';
+import { SelectMenu } from './ui/SelectMenu';
 
 interface FormState {
   type: PostType;
@@ -46,22 +47,30 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState('');
+  const [discardAsk, setDiscardAsk] = useState(false);
 
   const dirty = !!(f.title || f.description || f.district || f.location || f.reward || f.contactPhone || f.images.length || Object.values(f.details).some(Boolean));
-  // Yanlışlıkla Esc / dışarı tıklama ile yazılanlar kaybolmasın
-  const close = useCallback(() => {
-    if (!dirty || confirm('Yazdıklarınız silinecek. Pencere kapatılsın mı?')) onClose();
+  const requestClose = useCallback(() => {
+    if (!dirty) onClose();
+    else setDiscardAsk(true);
   }, [dirty, onClose]);
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (discardAsk) {
+        setDiscardAsk(false);
+        return;
+      }
+      requestClose();
+    };
     document.addEventListener('keydown', esc);
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', esc);
       document.body.style.overflow = '';
     };
-  }, [close]);
+  }, [requestClose, discardAsk]);
 
   type Simple = 'title' | 'description' | 'city' | 'district' | 'location' | 'eventDate' | 'reward' | 'contactPhone';
   const set = (k: Simple) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -147,14 +156,14 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
   return (
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 md:px-4 md:py-10"
-      onMouseDown={(e) => e.target === e.currentTarget && close()}
+      onMouseDown={(e) => e.target === e.currentTarget && requestClose()}
     >
       <form
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-title"
-        className="flex min-h-screen w-full max-w-[744px] flex-col bg-white shadow-[0_8px_32px_rgb(0_0_0/0.3)] md:max-h-[calc(100vh-80px)] md:min-h-0 md:rounded-lg"
+        className="relative flex min-h-screen w-full max-w-[744px] flex-col bg-white shadow-[0_8px_32px_rgb(0_0_0/0.3)] md:max-h-[calc(100vh-80px)] md:min-h-0 md:rounded-lg"
       >
         <header className="flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -164,7 +173,7 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
               <div className="text-xs text-muted">Herkese açık ilan oluştur</div>
             </div>
           </div>
-          <button type="button" className={iconBtnClass} onClick={close} aria-label="Kapat"><Icon name="close" /></button>
+          <button type="button" className={iconBtnClass} onClick={requestClose} aria-label="Kapat"><Icon name="close" /></button>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 pb-3">
@@ -204,10 +213,19 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
 
           <div className="grid grid-cols-1 gap-x-3 md:grid-cols-2">
             <Field label="Şehir *" error={errors.city}>
-              <select className={inputClass} value={f.city} onChange={set('city')}>
-                <option value="">Seçin</option>
-                {CITIES.map((c) => <option key={c}>{c}</option>)}
-              </select>
+              <SelectMenu
+                variant="field"
+                portal
+                placement="below"
+                value={f.city}
+                onChange={(city) => setF((s) => ({ ...s, city }))}
+                placeholder="Seçin"
+                aria-label="Şehir"
+                searchable
+                searchPlaceholder="Şehir ara…"
+                invalid={!!errors.city}
+                options={[{ value: '', label: 'Seçin' }, ...CITIES.map((c) => ({ value: c, label: c }))]}
+              />
             </Field>
             <Field label="İlçe / Semt"><input className={inputClass} value={f.district} onChange={set('district')} maxLength={60} /></Field>
             <Field label={f.type === 'kayip' ? 'Son görüldüğü yer' : 'Bulunduğu yer'}>
@@ -253,6 +271,36 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
           <span className="flex-1" />
           <Button type="submit" disabled={busy || uploading}>{busy ? 'Yayınlanıyor…' : 'Yayınla'}</Button>
         </footer>
+
+        {discardAsk && (
+          <div
+            className="absolute inset-0 z-[105] flex items-center justify-center bg-black/45 p-4 md:rounded-lg"
+            role="presentation"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div
+              role="alertdialog"
+              aria-labelledby="discard-title"
+              aria-describedby="discard-desc"
+              className="w-full max-w-sm rounded-lg bg-white p-5 shadow-pop"
+            >
+              <h3 id="discard-title" className="m-0 text-base font-semibold text-ink">
+                İlanı kapatılsın mı?
+              </h3>
+              <p id="discard-desc" className="mb-0 mt-2 text-sm text-muted">
+                Yazdığın bilgiler kaybolur. Bu işlem geri alınamaz.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setDiscardAsk(false)}>
+                  Yazmaya devam et
+                </Button>
+                <Button type="button" onClick={onClose}>
+                  Kapat
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

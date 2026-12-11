@@ -76,7 +76,7 @@ export default function Navbar({ onCreate }: { onCreate: () => void }) {
         <form
           onSubmit={submit}
           role="search"
-          className="flex h-[34px] flex-1 items-center gap-2 rounded bg-[#edf3f8] px-2.5 text-muted focus-within:ring-2 focus-within:ring-ink md:w-70 md:flex-none md:transition-[width] md:focus-within:w-90"
+          className="flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded bg-[#edf3f8] px-2.5 text-muted focus-within:ring-2 focus-within:ring-ink sm:min-w-[8rem] md:ml-1 md:w-64 md:flex-none md:transition-[width] md:focus-within:w-80 lg:w-72 lg:focus-within:w-96"
         >
           <Icon name="search" size={16} />
           <input
