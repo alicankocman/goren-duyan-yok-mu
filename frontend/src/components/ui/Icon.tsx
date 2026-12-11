@@ -16,6 +16,7 @@ const paths = {
   user: 'M12 2a5 5 0 105 5 5 5 0 00-5-5zm0 12c-5.33 0-8 2.67-8 5v3h16v-3c0-2.33-2.67-5-8-5z',
   gift: 'M20 7h-2.18A3 3 0 0012 3.4 3 3 0 006.18 7H4a1 1 0 00-1 1v3a1 1 0 001 1h1v8a1 1 0 001 1h12a1 1 0 001-1v-8h1a1 1 0 001-1V8a1 1 0 00-1-1zm-5-2a1 1 0 010 2h-2V6a1 1 0 011-1zM8 6a1 1 0 012 0v1H8a1 1 0 010-1zm3 14H7v-8h4zm0-9H5V9h6zm6 9h-4v-8h4zm2-9h-6V9h6z',
   calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a3 3 0 00-3 3v12a3 3 0 003 3h14a3 3 0 003-3V7a3 3 0 00-3-3zm1 15a1 1 0 01-1 1H5a1 1 0 01-1-1V10h16z',
+  chevronDown: 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const;
 
 export type IconName = keyof typeof paths;

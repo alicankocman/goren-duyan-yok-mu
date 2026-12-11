@@ -19,7 +19,7 @@ export function PageLayout({ left, right, single = false, children }: PageLayout
       : 'max-w-[1128px] grid-cols-1 lg:grid-cols-[minmax(0,804px)_300px]';
   return (
     <div className={cn('mx-auto mt-2 grid items-start gap-0 md:mt-6 md:mb-6 md:gap-6 md:px-6', cols)}>
-      {left && <aside className="sticky top-[76px] hidden md:block">{left}</aside>}
+      {left && <aside className="sticky top-[76px] hidden min-w-0 md:block">{left}</aside>}
       <main className="min-w-0">{children}</main>
       {right && !single && <aside className="sticky top-[76px] hidden lg:block">{right}</aside>}
     </div>

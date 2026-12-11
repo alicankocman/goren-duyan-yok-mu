@@ -26,7 +26,18 @@ export default function PostDetailPage() {
       setError('İlan bulunamadı');
       return;
     }
-    api.getPost(id).then(setData).catch((e: Error) => setError(e.message));
+    let cancelled = false;
+    api
+      .getPost(id)
+      .then((r) => {
+        if (!cancelled) setData(r);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
