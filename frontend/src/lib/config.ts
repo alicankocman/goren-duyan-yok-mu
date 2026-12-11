@@ -1,7 +1,12 @@
 import type { CategoryId, PostType } from './types';
 
 // NEXT_PUBLIC_* degiskenleri derleme sirasinda tarayici koduna gomulur.
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
+const API_URL_DIRECT = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
+/** Dev'de tarayici istekleri next.config rewrites ile /aws-api uzerinden gider. */
+export const API_URL =
+  process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && API_URL_DIRECT
+    ? '/aws-api'
+    : API_URL_DIRECT;
 export const AWS_REGION = process.env.NEXT_PUBLIC_AWS_REGION || 'eu-central-1';
 export const COGNITO_CLIENT_ID = process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || '';
 export const DEMO_MODE = !API_URL;

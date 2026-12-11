@@ -13,6 +13,9 @@ interface ShellValue {
   openCreate: (type?: PostType) => void;
   /** Yeni ilan eklenince artar; akış bunu izleyip yeniden yüklenir */
   feedVersion: number;
+  /** İlan ekleme/kapatma/silme sonrası artar; sağ panel istatistikleri yeniden çeker */
+  statsVersion: number;
+  refreshStats: () => void;
 }
 
 const ShellContext = createContext<ShellValue | null>(null);
@@ -29,6 +32,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [modal, setModal] = useState<{ type?: PostType } | null>(null);
   const [feedVersion, setFeedVersion] = useState(0);
+  const [statsVersion, setStatsVersion] = useState(0);
+  const refreshStats = useCallback(() => setStatsVersion((v) => v + 1), []);
 
   const openCreate = useCallback(
     (type?: PostType) => {
@@ -38,7 +43,10 @@ export default function Shell({ children }: { children: ReactNode }) {
     [user, router, pathname],
   );
 
-  const value = useMemo(() => ({ openCreate, feedVersion }), [openCreate, feedVersion]);
+  const value = useMemo(
+    () => ({ openCreate, feedVersion, statsVersion, refreshStats }),
+    [openCreate, feedVersion, statsVersion, refreshStats],
+  );
 
   return (
     <ShellContext.Provider value={value}>
@@ -53,6 +61,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           onClose={() => setModal(null)}
           onCreated={(p) => {
             setFeedVersion((v) => v + 1);
+            refreshStats();
             router.push(postHref(p.id));
           }}
         />

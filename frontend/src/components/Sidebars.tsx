@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useShell } from '@/components/Shell';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { CATEGORIES, DEMO_MODE } from '@/lib/config';
@@ -64,11 +65,32 @@ export function CategoryNav({ active, onPick }: { active: string; onPick: (id: s
 const rail = 'px-4 py-3';
 const railTitle = 'mb-2 text-base font-semibold';
 
+/** API'den gelen bozuk sayaçlari ekranda yumusatir; kaynak backend /stats yanitidir. */
+function safeStats(s: Stats): Stats {
+  const n = (v: number) => Math.max(0, Number.isFinite(v) ? v : 0);
+  const total = n(s.total);
+  const resolved = Math.min(n(s.resolved), total);
+  const active = Math.min(n(s.active), total - resolved);
+  return { total, active, resolved };
+}
+
 export function RightRail() {
+  const { statsVersion } = useShell();
   const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => {
-    api.getStats().then(setStats).catch(() => {});
-  }, []);
+    let cancelled = false;
+    api
+      .getStats()
+      .then((s) => {
+        if (!cancelled) setStats(safeStats(s));
+      })
+      .catch(() => {
+        if (!cancelled) setStats(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [statsVersion]);
   return (
     <>
       <Card className={rail}>
