@@ -27,6 +27,7 @@ Globals:
         MEDIA_BUCKET: !Ref MediaBucket
         MEDIA_BASE_URL: !Sub "https://${MediaDistribution.DomainName}"
         ALLOWED_ORIGIN: !Ref AllowedOrigin
+        ALLOWED_ORIGINS: !Sub "${AllowedOrigin},http://localhost:3000"
         NODE_OPTIONS: --enable-source-maps
 
 Resources:
@@ -99,7 +100,9 @@ Resources:
       CorsConfiguration:
         CorsRules:
           - AllowedMethods: [POST, PUT, GET, HEAD]
-            AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedOrigins:
+              - !Ref AllowedOrigin
+              - http://localhost:3000
             AllowedHeaders: ["*"]
             MaxAge: 3000
 
@@ -292,7 +295,9 @@ Resources:
     Properties:
       StageName: !Ref Stage
       CorsConfiguration:
-        AllowOrigins: [!Ref AllowedOrigin]
+        AllowOrigins:
+          - !Ref AllowedOrigin
+          - http://localhost:3000
         AllowHeaders: [Authorization, Content-Type]
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
         MaxAge: 600
