@@ -1,6 +1,17 @@
 // HTTP yardimcilari: yanit, govde okuma, kimlik bilgisi
 
-const ORIGIN = process.env.ALLOWED_ORIGIN || '*';
+const ALLOWED = (process.env.ALLOWED_ORIGINS || process.env.ALLOWED_ORIGIN || '*')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+/** Istek Origin'i izin listesindeyse onu dondurur (local + Amplify birlikte). */
+export function corsOrigin(requestOrigin) {
+  if (ALLOWED.includes('*')) return '*';
+  const o = requestOrigin || '';
+  if (ALLOWED.includes(o)) return o;
+  return ALLOWED[0] || '*';
+}
 
 export class HttpError extends Error {
   constructor(status, message, details) {
@@ -10,11 +21,11 @@ export class HttpError extends Error {
   }
 }
 
-export const json = (status, body) => ({
+export const json = (status, body, requestOrigin) => ({
   statusCode: status,
   headers: {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': ORIGIN,
+    'Access-Control-Allow-Origin': corsOrigin(requestOrigin),
   },
   body: body === undefined ? '' : JSON.stringify(body),
 });

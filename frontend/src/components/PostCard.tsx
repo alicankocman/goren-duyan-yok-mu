@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useShell } from '@/components/Shell';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { categoryOf, DETAIL_LABELS } from '@/lib/config';
@@ -29,6 +30,7 @@ const action = 'flex flex-1 items-center justify-center gap-1.5 rounded px-1 py-
 const dropdownLink = 'block w-full rounded p-2 text-left text-sm text-muted hover:bg-black/5 hover:text-ink';
 
 export default function PostCard({ post: initial, full = false, initialComments, onChange, onDelete }: PostCardProps) {
+  const { refreshStats } = useShell();
   const [post, setPost] = useState(initial);
   const [showComments, setShowComments] = useState(full);
   const [commentMode, setCommentMode] = useState<CommentType>('yorum');
@@ -86,12 +88,14 @@ export default function PostCard({ post: initial, full = false, initialComments,
     setMenu(false);
     const r = await api.updatePost(post.id, { status });
     update(r.post);
+    refreshStats();
   };
   const remove = async () => {
     setMenu(false);
     if (!confirm('Bu ilanı silmek istediğinize emin misiniz?')) return;
     await api.deletePost(post.id);
     onDelete?.(post.id);
+    refreshStats();
     if (full) router.push('/');
   };
 

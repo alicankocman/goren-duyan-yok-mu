@@ -13,8 +13,76 @@ async function loadPost(id) {
   return Item;
 }
 
-async function bumpStats(expr, values) {
-  await ddb.send(new UpdateCommand({ TableName: TABLE, Key: keys.stats(), UpdateExpression: expr, ExpressionAttributeValues: values }));
+function readCachedStats(Item) {
+  if (!Item) return null;
+  const keys = ['total', 'active', 'resolved'];
+  if (!keys.every((k) => Item[k] !== undefined && Item[k] !== null)) return null;
+  return {
+    total: Number(Item.total),
+    active: Number(Item.active),
+    resolved: Number(Item.resolved),
+  };
+}
+
+function statsValid({ total, active, resolved }) {
+  const nums = [total, active, resolved];
+  if (nums.some((v) => !Number.isFinite(v) || v < 0)) return false;
+  return active + resolved === total;
+}
+
+/** Ilan meta kayitlarindan gercek sayaclari hesaplar (STATS onbellegi ile uyumsuzsa). */
+async function recomputeStatsFromFeed() {
+  let total = 0;
+  let active = 0;
+  let resolved = 0;
+  let lastKey;
+  do {
+    const res = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      IndexName: 'GSI1',
+      KeyConditionExpression: 'GSI1PK = :pk',
+      ExpressionAttributeValues: { ':pk': 'FEED' },
+      ProjectionExpression: '#st',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExclusiveStartKey: lastKey,
+    }));
+    for (const it of res.Items || []) {
+      total += 1;
+      if (it.status === 'cozuldu') resolved += 1;
+      else active += 1;
+    }
+    lastKey = res.LastEvaluatedKey;
+  } while (lastKey);
+  return { total, active, resolved };
+}
+
+async function saveStats(stats) {
+  await ddb.send(new PutCommand({
+    TableName: TABLE,
+    Item: { ...keys.stats(), entity: 'Stats', ...stats },
+  }));
+}
+
+/** Atomik sayac guncellemesi; kayit yoksa sifirdan baslar (eksik ADD ile negatif sayac onlenir). */
+async function bumpStats({ total = 0, active = 0, resolved = 0 }) {
+  if (!total && !active && !resolved) return;
+  await ddb.send(new UpdateCommand({
+    TableName: TABLE,
+    Key: keys.stats(),
+    UpdateExpression:
+      'SET #total = if_not_exists(#total, :zero) + :dt, #active = if_not_exists(#active, :zero) + :da, #resolved = if_not_exists(#resolved, :zero) + :dr',
+    ExpressionAttributeNames: {
+      '#total': 'total',
+      '#active': 'active',
+      '#resolved': 'resolved',
+    },
+    ExpressionAttributeValues: {
+      ':zero': 0,
+      ':dt': total,
+      ':da': active,
+      ':dr': resolved,
+    },
+  }));
 }
 
 // GET /posts?category=&type=&city=&status=&q=&limit=&cursor=
@@ -102,7 +170,7 @@ export async function createPost(event, body) {
       searchText: buildSearchText(post),
     },
   }));
-  await bumpStats('ADD total :one, active :one', { ':one': 1 }).catch(() => {});
+  await bumpStats({ total: 1, active: 1 });
   return created({ post });
 }
 
@@ -124,7 +192,7 @@ export async function updatePost(event, body) {
 
   if (data.status && data.status !== existing.status) {
     const toResolved = data.status === 'cozuldu';
-    await bumpStats('ADD active :a, resolved :r', { ':a': toResolved ? -1 : 1, ':r': toResolved ? 1 : -1 }).catch(() => {});
+    await bumpStats({ active: toResolved ? -1 : 1, resolved: toResolved ? 1 : -1 });
   }
   return ok({ post: clean(merged) });
 }
@@ -152,14 +220,19 @@ export async function deletePost(event) {
   } while (lastKey);
 
   const wasActive = existing.status === 'aktif';
-  await bumpStats('ADD total :m, active :a, resolved :r', { ':m': -1, ':a': wasActive ? -1 : 0, ':r': wasActive ? 0 : -1 }).catch(() => {});
+  await bumpStats({ total: -1, active: wasActive ? -1 : 0, resolved: wasActive ? 0 : -1 });
   return noContent();
 }
 
-// GET /stats
+// GET /stats — onbellek (STATS) ile feed her zaman karsilastirilir; ilanlar tek gercek kaynak.
 export async function getStats() {
+  const fresh = await recomputeStatsFromFeed();
   const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: keys.stats() }));
-  return ok({ total: Item?.total || 0, active: Item?.active || 0, resolved: Item?.resolved || 0 });
+  const cached = readCachedStats(Item);
+  if (!cached || !statsValid(cached) || cached.total !== fresh.total || cached.active !== fresh.active || cached.resolved !== fresh.resolved) {
+    await saveStats(fresh);
+  }
+  return ok(fresh);
 }
 
 // Kullanicinin ilanlari (GSI3)

@@ -1,5 +1,18 @@
 // Tek Lambda, HTTP API rota anahtarina (routeKey) gore yonlendirir.
-import { json, parseBody, HttpError } from './lib/http.js';
+import { json, parseBody, HttpError, corsOrigin } from './lib/http.js';
+
+const reqOrigin = (event) => event.headers?.origin || event.headers?.Origin;
+
+function withCors(response, event) {
+  if (!response?.headers) return response;
+  return {
+    ...response,
+    headers: {
+      ...response.headers,
+      'Access-Control-Allow-Origin': corsOrigin(reqOrigin(event)),
+    },
+  };
+}
 import { listPosts, getPost, createPost, updatePost, deletePost, getStats } from './routes/posts.js';
 import { getMe, updateMe, getUserPublic, getNotifications, markNotificationsRead, getMySupports } from './routes/users.js';
 import { addComment, toggleSupport } from './routes/interactions.js';
@@ -24,14 +37,15 @@ const routes = {
 };
 
 export async function handler(event) {
+  const origin = reqOrigin(event);
   const route = routes[event.routeKey];
-  if (!route) return json(404, { message: 'Bulunamadı' });
+  if (!route) return withCors(json(404, { message: 'Bulunamadı' }, origin), event);
   try {
     const body = ['POST', 'PUT', 'PATCH'].includes(event.requestContext?.http?.method) ? parseBody(event) : {};
-    return await route(event, body);
+    return withCors(await route(event, body), event);
   } catch (err) {
-    if (err instanceof HttpError) return json(err.status, { message: err.message, errors: err.details });
+    if (err instanceof HttpError) return withCors(json(err.status, { message: err.message, errors: err.details }, origin), event);
     console.error('Unhandled error', { routeKey: event.routeKey, err });
-    return json(500, { message: 'Beklenmeyen bir hata oluştu' });
+    return withCors(json(500, { message: 'Beklenmeyen bir hata oluştu' }, origin), event);
   }
 }

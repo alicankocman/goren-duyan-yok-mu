@@ -19,3 +19,16 @@ capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = false
 parameter_overrides = "Stage=\"dev\" AllowedOrigin=\"*\""
+
+[Y.deploy.parameters]
+stack_name = "goren-duyan-yok-mu-prod"
+resolve_s3 = true
+s3_prefix = "goren-duyan-yok-mu-prod"
+region = "eu-north-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "Stage=\"prod\" AllowedOrigin=\"https://goren-duyan-yok-mu.amplify.app\""
+image_repositories = []
+
+[Y.global.parameters]
+region = "eu-north-1"

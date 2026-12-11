@@ -4,12 +4,13 @@ import { ApiError, type Api } from '../types';
 import { cognito } from './cognito';
 
 async function request<T>(method: string, path: string, body?: unknown, { auth = false } = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const session = await cognito.getSession();
   if (session?.idToken) headers.Authorization = `Bearer ${session.idToken}`;
   else if (auth) throw new ApiError('Lütfen giriş yapın', { status: 401 });
 
-  const res = await fetch(API_URL + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(API_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null as T;
   const data = (await res.json().catch(() => ({}))) as { message?: string; errors?: Record<string, string> };
   if (!res.ok) throw new ApiError(data.message || 'Bir hata oluştu', { status: res.status, errors: data.errors });
