@@ -17,7 +17,7 @@ export function Logo({ large = false, className }: { large?: boolean; className?
       aria-label="Gören Duyan Yok Mu? ana sayfa"
     >
       <Image
-        src="/logo-icon.webp"
+        src="/logo-icon.png"
         alt=""
         width={48}
         height={48}
