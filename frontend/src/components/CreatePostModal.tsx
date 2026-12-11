@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { CATEGORIES, CITIES, DETAIL_FIELDS } from '@/lib/config';
@@ -47,15 +47,21 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState('');
 
+  const dirty = !!(f.title || f.description || f.district || f.location || f.reward || f.contactPhone || f.images.length || Object.values(f.details).some(Boolean));
+  // Yanlışlıkla Esc / dışarı tıklama ile yazılanlar kaybolmasın
+  const close = useCallback(() => {
+    if (!dirty || confirm('Yazdıklarınız silinecek. Pencere kapatılsın mı?')) onClose();
+  }, [dirty, onClose]);
+
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('keydown', esc);
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', esc);
       document.body.style.overflow = '';
     };
-  }, [onClose]);
+  }, [close]);
 
   type Simple = 'title' | 'description' | 'city' | 'district' | 'location' | 'eventDate' | 'reward' | 'contactPhone';
   const set = (k: Simple) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -87,7 +93,11 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
     if (!f.description.trim()) errs.description = 'Açıklama gerekli';
     if (!f.city) errs.city = 'Şehir seçin';
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      setMsg(Object.values(errs).join(' · '));
+      return;
+    }
+    if (busy || uploading) return;
     setBusy(true);
     setMsg('');
     try {
@@ -103,7 +113,7 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
         district: f.district || undefined,
         location: f.location || undefined,
         eventDate: f.eventDate || undefined,
-        reward: f.reward === '' ? undefined : Number(f.reward),
+        reward: f.type !== 'kayip' || f.reward === '' ? undefined : Number(f.reward),
         contactPhone: f.contactPhone || undefined,
         details,
         images: f.images,
@@ -130,11 +140,14 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
     );
 
   const photosFull = f.images.length >= 6;
+  // toISOString UTC verir; Türkiye'de 00:00–03:00 arası bugün seçilemiyordu
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 md:px-4 md:py-10"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
       <form
         onSubmit={submit}
@@ -151,13 +164,13 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
               <div className="text-xs text-muted">Herkese açık ilan oluştur</div>
             </div>
           </div>
-          <button type="button" className={iconBtnClass} onClick={onClose} aria-label="Kapat"><Icon name="close" /></button>
+          <button type="button" className={iconBtnClass} onClick={close} aria-label="Kapat"><Icon name="close" /></button>
         </header>
 
-        <div className="overflow-y-auto px-6 pb-3">
+        <div className="flex-1 overflow-y-auto px-6 pb-3">
           <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="İlan türü">
-            <button type="button" className={seg(f.type === 'kayip', 'danger')} onClick={() => setF((s) => ({ ...s, type: 'kayip' }))}>😢 Kaybettim</button>
-            <button type="button" className={seg(f.type === 'bulundu', 'success')} onClick={() => setF((s) => ({ ...s, type: 'bulundu' }))}>🙌 Buldum, sahibini arıyorum</button>
+            <button type="button" role="radio" aria-checked={f.type === 'kayip'} className={seg(f.type === 'kayip', 'danger')} onClick={() => setF((s) => ({ ...s, type: 'kayip' }))}>😢 Kaybettim</button>
+            <button type="button" role="radio" aria-checked={f.type === 'bulundu'} className={seg(f.type === 'bulundu', 'success')} onClick={() => setF((s) => ({ ...s, type: 'bulundu' }))}>🙌 Buldum, sahibini arıyorum</button>
           </div>
 
           <div className="mb-3 flex flex-wrap gap-1.5">
@@ -165,6 +178,7 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
               <button
                 type="button"
                 key={c.id}
+                aria-pressed={f.category === c.id}
                 className={cn(chip, f.category === c.id ? 'bg-brand-soft text-brand-dark ring-1 ring-brand ring-inset' : 'bg-[#eef3f8] text-muted hover:bg-[#dce6f1]')}
                 onClick={() => setF((s) => ({ ...s, category: c.id }))}
               >
@@ -200,7 +214,7 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
               <input className={inputClass} value={f.location} onChange={set('location')} maxLength={200} placeholder="ör. Moda Sahili" />
             </Field>
             <Field label="Tarih">
-              <input className={inputClass} type="date" value={f.eventDate} onChange={set('eventDate')} max={new Date().toISOString().slice(0, 10)} />
+              <input className={inputClass} type="date" value={f.eventDate} onChange={set('eventDate')} max={today} />
             </Field>
             {f.type === 'kayip' && (
               <Field label="Ödül (₺, isteğe bağlı)"><input className={inputClass} type="number" min="0" value={f.reward} onChange={set('reward')} /></Field>
@@ -228,13 +242,13 @@ export default function CreatePostModal({ onClose, onCreated, initialType }: Pro
               ))}
             </div>
           )}
-          {msg && <p className="my-1 text-[13px] text-danger">{msg}</p>}
         </div>
+        {msg && <p role="alert" className="m-0 px-6 py-1 text-[13px] text-danger">{msg}</p>}
 
         <footer className="flex items-center gap-2 border-t px-6 py-3">
-          <label className={cn(iconBtnClass, 'rounded font-semibold text-brand', photosFull && 'pointer-events-none opacity-40')} title="Fotoğraf ekle (en fazla 6)">
+          <label className={cn(iconBtnClass, 'rounded font-semibold text-brand focus-within:ring-2 focus-within:ring-ink', photosFull && 'pointer-events-none opacity-40')} title="Fotoğraf ekle (en fazla 6)">
             <Icon name="photo" /> <span>{uploading ? 'Yükleniyor…' : 'Fotoğraf'}</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={addImages} disabled={uploading || photosFull} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={addImages} disabled={uploading || photosFull} />
           </label>
           <span className="flex-1" />
           <Button type="submit" disabled={busy || uploading}>{busy ? 'Yayınlanıyor…' : 'Yayınla'}</Button>

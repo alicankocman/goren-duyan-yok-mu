@@ -32,11 +32,26 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<PostStatus>('aktif');
 
+  const [actionError, setActionError] = useState('');
+  const [saving, setSaving] = useState(false);
+
   useEffect(() => {
     if (!ready || (isMe && !user)) return;
+    let cancelled = false;
+    setEditing(false);
+    setActionError('');
     setData(null);
     setError('');
-    (isMe ? api.getMe() : api.getUser(userId as string)).then(setData).catch((e: Error) => setError(e.message));
+    (isMe ? api.getMe() : api.getUser(userId as string))
+      .then((r) => {
+        if (!cancelled) setData(r);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [userId, isMe, user, ready]);
 
   useEffect(() => {
@@ -56,22 +71,32 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
   const shown = posts.filter((p) => p.status === tab);
   const countBy = (s: PostStatus) => posts.filter((p) => p.status === s).length;
 
+  const updateProfile = async (changes: () => Promise<Partial<Profile>>) => {
+    setSaving(true);
+    setActionError('');
+    try {
+      const r = await api.updateMe(await changes());
+      setData((d) => d && { ...d, profile: r.profile });
+      setMyProfile(r.profile);
+      return true;
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Profil güncellenemedi');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.currentTarget)) as Partial<Profile>;
-    const r = await api.updateMe(fd);
-    setData((d) => d && { ...d, profile: r.profile });
-    setMyProfile(r.profile);
-    setEditing(false);
+    if (await updateProfile(async () => fd)) setEditing(false);
   };
 
   const changeAvatar = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const url = await api.uploadImage(file);
-    const r = await api.updateMe({ avatar: url });
-    setData((d) => d && { ...d, profile: r.profile });
-    setMyProfile(r.profile);
+    e.target.value = '';
+    if (file) await updateProfile(async () => ({ avatar: await api.uploadImage(file) }));
   };
 
   const tabBtn = (on: boolean) =>
@@ -85,15 +110,16 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
           <div className="relative -mt-[70px] w-max md:-mt-[100px]">
             <Avatar name={profile.name} src={profile.avatar} size={140} ring className="max-md:size-24! max-md:text-4xl!" />
             {isMe && (
-              <label className="absolute right-2.5 bottom-2.5 flex size-[34px] items-center justify-center rounded-full bg-white text-muted shadow-[0_1px_4px_rgb(0_0_0/0.3)]" title="Profil fotoğrafını değiştir">
+              <label className="absolute right-2.5 bottom-2.5 flex size-[34px] items-center justify-center rounded-full bg-white text-muted shadow-[0_1px_4px_rgb(0_0_0/0.3)] focus-within:ring-2 focus-within:ring-ink" title="Profil fotoğrafını değiştir">
                 <Icon name="photo" size={18} />
-                <input type="file" accept="image/*" hidden onChange={changeAvatar} />
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Profil fotoğrafını değiştir" disabled={saving} onChange={changeAvatar} />
               </label>
             )}
           </div>
           {isMe && !editing && (
             <Button variant="outline" className="absolute top-4 right-6" onClick={() => setEditing(true)}>Profili düzenle</Button>
           )}
+          {actionError && <p role="alert" className="mt-2 mb-0 text-[13px] text-danger">{actionError}</p>}
           {!editing ? (
             <>
               <h1 className="mt-2 mb-0 text-2xl font-semibold">{profile.name}</h1>
@@ -122,7 +148,7 @@ export default function ProfilePage({ userId }: { userId?: string | null }) {
               <Field label="Hakkımda"><textarea className={inputClass} name="bio" rows={3} defaultValue={profile.bio} maxLength={500} /></Field>
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => setEditing(false)}>Vazgeç</Button>
-                <Button type="submit">Kaydet</Button>
+                <Button type="submit" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</Button>
               </div>
             </form>
           )}

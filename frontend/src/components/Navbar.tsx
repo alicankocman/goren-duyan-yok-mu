@@ -28,6 +28,16 @@ export default function Navbar({ onCreate }: { onCreate: () => void }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const name = profile?.name || user?.name || '?';
 
+  // Filtre çipinden arama temizlenince ya da geri tuşunda kutu da güncellensin
+  const urlQ = params.get('q') || '';
+  useEffect(() => {
+    setQ(urlQ);
+  }, [urlQ]);
+
+  useEffect(() => {
+    setMenu(false);
+  }, [pathname]);
+
   useEffect(() => {
     if (!user) return;
     const load = () => api.getNotifications().then((r) => setUnread(r.unread)).catch(() => {});
@@ -40,13 +50,23 @@ export default function Navbar({ onCreate }: { onCreate: () => void }) {
     const close = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false);
     };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
   }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    router.push(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/');
+    // Ana sayfadaysa seçili şehir/kategori filtreleri korunur
+    const n = new URLSearchParams(pathname === '/' ? params.toString() : '');
+    if (q.trim()) n.set('q', q.trim());
+    else n.delete('q');
+    const qs = n.toString();
+    router.push(qs ? `/?${qs}` : '/');
   };
 
   return (
@@ -69,16 +89,16 @@ export default function Navbar({ onCreate }: { onCreate: () => void }) {
         </form>
 
         <nav className="flex h-full items-stretch md:ml-auto">
-          <Link href="/" className={cn(navItem, pathname === '/' && navActive)}>
+          <Link href="/" className={cn(navItem, pathname === '/' && navActive)} aria-label="Ana Sayfa">
             <Icon name="home" />
             <span className={navLabel}>Ana Sayfa</span>
           </Link>
-          <button type="button" className={navItem} onClick={onCreate}>
+          <button type="button" className={navItem} onClick={onCreate} aria-label="İlan Ver">
             <Icon name="plus" />
             <span className={navLabel}>İlan Ver</span>
           </button>
           {user && (
-            <Link href="/bildirimler/" className={cn(navItem, pathname.startsWith('/bildirimler') && navActive)} onClick={() => setUnread(0)}>
+            <Link href="/bildirimler/" className={cn(navItem, pathname.startsWith('/bildirimler') && navActive)} onClick={() => setUnread(0)} aria-label={unread > 0 ? `Bildirimler, ${unread} okunmamış` : 'Bildirimler'}>
               <span className="relative inline-flex">
                 <Icon name="bell" />
                 {unread > 0 && (
@@ -92,7 +112,7 @@ export default function Navbar({ onCreate }: { onCreate: () => void }) {
           )}
           {user ? (
             <div className={cn(navItem, 'ml-1 border-l')} ref={menuRef}>
-              <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} className="flex flex-col items-center gap-0.5 text-xs text-muted">
+              <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-label="Hesap menüsü" className="flex flex-col items-center gap-0.5 text-xs text-muted">
                 <Avatar name={name} src={profile?.avatar} size={24} />
                 <span className={navLabel}>Ben ▾</span>
               </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import PostCard from '@/components/PostCard';
 import { useShell } from '@/components/Shell';
@@ -13,7 +13,7 @@ import { PageLayout } from '@/components/ui/PageLayout';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import { categoryOf, CITIES } from '@/lib/config';
+import { CATEGORIES, categoryOf, CITIES } from '@/lib/config';
 import type { Post } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -39,18 +39,28 @@ export default function FeedPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Filtre hızlı değişince eski yanıt yeni listenin üstüne yazmasın
+  const requestId = useRef(0);
+
   const load = useCallback(
     async (append: boolean, cur?: string) => {
+      const id = ++requestId.current;
       setLoading(true);
       setError('');
+      if (!append) {
+        setPosts([]);
+        setCursor(null);
+      }
       try {
         const r = await api.listPosts({ ...(JSON.parse(key) as typeof filters), limit: 10, cursor: append ? cur : undefined });
+        if (id !== requestId.current) return;
         setPosts((p) => (append ? [...p, ...r.items] : r.items));
         setCursor(r.nextCursor);
       } catch (e) {
+        if (id !== requestId.current) return;
         setError(e instanceof Error ? e.message : 'Bir hata oluştu');
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [key],
@@ -70,8 +80,8 @@ export default function FeedPage() {
 
   const pill = (on: boolean) =>
     cn(
-      'rounded-full bg-white px-3 py-1 font-semibold',
-      on ? 'bg-success text-white' : 'text-muted ring-1 ring-black/50 ring-inset hover:bg-black/5 hover:ring-2 hover:ring-black/60',
+      'rounded-full px-3 py-1 font-semibold',
+      on ? 'bg-success text-white' : 'bg-white text-muted ring-1 ring-black/50 ring-inset hover:bg-black/5 hover:ring-2 hover:ring-black/60',
     );
   const activeChip = 'inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark ring-1 ring-brand ring-inset';
 
@@ -105,9 +115,13 @@ export default function FeedPage() {
       <div className="mt-1 mb-2 flex flex-wrap items-center gap-2 px-3 md:px-0">
         <div className="flex gap-1.5">
           {([['', 'Tümü'], ['kayip', 'Kayıplar'], ['bulundu', 'Bulunanlar']] as const).map(([v, l]) => (
-            <button key={v} type="button" className={pill(filters.type === v)} onClick={() => setFilter('type', v)}>{l}</button>
+            <button key={v} type="button" className={pill(filters.type === v)} aria-pressed={filters.type === v} onClick={() => setFilter('type', v)}>{l}</button>
           ))}
         </div>
+        <select className={cn(selectClass, 'md:hidden')} value={filters.category} onChange={(e) => setFilter('category', e.target.value)} aria-label="Kategori filtresi">
+          <option value="">Tüm kategoriler</option>
+          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
         <select className={cn(selectClass, 'md:ml-auto')} value={filters.city} onChange={(e) => setFilter('city', e.target.value)} aria-label="Şehir filtresi">
           <option value="">Tüm şehirler</option>
           {CITIES.map((c) => <option key={c}>{c}</option>)}
@@ -131,7 +145,12 @@ export default function FeedPage() {
         </div>
       )}
 
-      {error && <Card className="px-4 py-8 text-center text-danger">{error}</Card>}
+      {error && (
+        <Card className="px-4 py-8 text-center">
+          <p role="alert" className="m-0 text-danger">{error}</p>
+          <Button className="mt-3" onClick={() => load(posts.length > 0 && !!cursor, cursor ?? undefined)}>Tekrar dene</Button>
+        </Card>
+      )}
       {posts.map((p) => (
         <PostCard key={p.id} post={p} onDelete={(id) => setPosts((ps) => ps.filter((x) => x.id !== id))} />
       ))}

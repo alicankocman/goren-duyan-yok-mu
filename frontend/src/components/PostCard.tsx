@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useShell } from '@/components/Shell';
@@ -39,6 +39,8 @@ export default function PostCard({ post: initial, full = false, initialComments,
   const [copied, setCopied] = useState(false);
   const { user, supports, markSupport } = useAuth();
   const router = useRouter();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const supporting = useRef(false);
   const supported = supports.has(post.id);
   const isOwner = user?.id === post.authorId;
   const cat = categoryOf(post.category);
@@ -48,8 +50,26 @@ export default function PostCard({ post: initial, full = false, initialComments,
     onChange?.(p);
   };
 
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menu]);
+
+  const login = () => router.push(`/giris/?next=${encodeURIComponent(postHref(post.id))}`);
+
   const support = async () => {
-    if (!user) return router.push('/giris/');
+    if (!user) return login();
+    if (supporting.current) return;
+    supporting.current = true;
     markSupport(post.id, !supported);
     update({ ...post, supportCount: post.supportCount + (supported ? -1 : 1) });
     try {
@@ -59,6 +79,8 @@ export default function PostCard({ post: initial, full = false, initialComments,
     } catch {
       markSupport(post.id, supported);
       update(post);
+    } finally {
+      supporting.current = false;
     }
   };
 
@@ -73,36 +95,50 @@ export default function PostCard({ post: initial, full = false, initialComments,
       }
       return;
     }
-    await navigator.clipboard?.writeText(`${text} ${url}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      prompt('Bağlantıyı kopyalayın:', url);
+    }
   };
 
   const openComments = (mode: CommentType) => {
-    if (!user && mode === 'gordum') return router.push('/giris/');
+    if (!user && mode === 'gordum') return login();
     setCommentMode(mode);
     setShowComments(true);
   };
 
   const setStatus = async (status: Post['status']) => {
     setMenu(false);
-    const r = await api.updatePost(post.id, { status });
-    update(r.post);
-    refreshStats();
+    try {
+      const r = await api.updatePost(post.id, { status });
+      update(r.post);
+      refreshStats();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'İlan güncellenemedi');
+    }
   };
   const remove = async () => {
     setMenu(false);
     if (!confirm('Bu ilanı silmek istediğinize emin misiniz?')) return;
-    await api.deletePost(post.id);
-    onDelete?.(post.id);
-    refreshStats();
-    if (full) router.push('/');
+    try {
+      await api.deletePost(post.id);
+      onDelete?.(post.id);
+      refreshStats();
+      if (full) router.push('/');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'İlan silinemedi');
+    }
   };
 
   const long = post.description.length > 260;
   const details = Object.entries(post.details || {}).filter(([, v]) => v);
   const resolved = post.status === 'cozuldu';
-  const imgCount = Math.min(post.images?.length ?? 0, 3);
+  const totalImages = post.images?.length ?? 0;
+  const imgCount = Math.min(totalImages, 3);
+  const showPhone = full && !!post.contactPhone && !!user;
 
   return (
     <Card as="article" className="overflow-visible">
@@ -111,13 +147,21 @@ export default function PostCard({ post: initial, full = false, initialComments,
         <div className="min-w-0 flex-1 leading-[1.33]">
           <Link href={userHref(post.authorId)} className="text-sm font-semibold text-ink">{post.authorName}</Link>
           {post.authorHeadline && <div className="truncate text-xs text-muted">{post.authorHeadline}</div>}
-          <div className="text-xs text-muted">
-            {timeAgo(post.createdAt)} · <Icon name="pin" size={12} /> {post.district ? `${post.district}, ` : ''}{post.city}
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted">
+            <span>{timeAgo(post.createdAt)}</span>
+            <span aria-hidden className="text-muted/70">·</span>
+            <span className="inline-flex items-center gap-0.5">
+              <Icon name="pin" size={12} className="text-muted" />
+              <span>
+                {post.district ? `${post.district}, ` : ''}
+                {post.city}
+              </span>
+            </span>
           </div>
         </div>
         {isOwner && (
-          <div className="relative">
-            <button type="button" className={iconBtnClass} onClick={() => setMenu((m) => !m)} aria-label="İlan seçenekleri"><Icon name="more" /></button>
+          <div className="relative" ref={menuRef}>
+            <button type="button" className={iconBtnClass} onClick={() => setMenu((m) => !m)} aria-label="İlan seçenekleri" aria-expanded={menu}><Icon name="more" /></button>
             {menu && (
               <div className="absolute top-[calc(100%+4px)] right-0 z-[60] w-60 rounded-[8px_0_8px_8px] bg-white p-1.5 text-left shadow-pop">
                 {post.status === 'aktif' ? (
@@ -150,12 +194,12 @@ export default function PostCard({ post: initial, full = false, initialComments,
           {expanded || !long ? post.description : `${post.description.slice(0, 260)}… `}
           {long && !expanded && <button type="button" className={linkBtnClass} onClick={() => setExpanded(true)}>…devamını gör</button>}
         </p>
-        {(details.length > 0 || post.location || post.eventDate) && (
+        {(details.length > 0 || post.location || post.eventDate || showPhone) && (
           <dl className="mt-2 mb-1 grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-md border bg-slate-50 px-3 py-2.5 md:grid-cols-2">
-            {post.location && <Fact label={<><Icon name="pin" size={14} /> Son görülme yeri</>}>{post.location}</Fact>}
+            {post.location && <Fact label={<><Icon name="pin" size={14} /> {post.type === 'kayip' ? 'Son görüldüğü yer' : 'Bulunduğu yer'}</>}>{post.location}</Fact>}
             {post.eventDate && <Fact label={<><Icon name="calendar" size={14} /> Tarih</>}>{formatDate(post.eventDate)}</Fact>}
             {details.map(([k, v]) => <Fact key={k} label={DETAIL_LABELS[k] || k}>{v}</Fact>)}
-            {full && post.contactPhone && user && (
+            {showPhone && (
               <Fact label="📞 İletişim"><a className="text-brand" href={`tel:${post.contactPhone}`}>{post.contactPhone}</a></Fact>
             )}
           </dl>
@@ -167,12 +211,27 @@ export default function PostCard({ post: initial, full = false, initialComments,
           className={cn(
             'mt-1 grid gap-0.5 bg-line [&_img]:size-full [&_img]:max-h-[420px] [&_img]:object-cover',
             imgCount === 2 && 'grid-cols-2',
-            imgCount === 3 && 'h-[360px] grid-cols-[2fr_1fr] grid-rows-2 [&_img:first-child]:row-span-2',
+            imgCount === 3 && 'h-[360px] grid-cols-[2fr_1fr] grid-rows-2 [&>*]:min-h-0 [&>*:first-child]:row-span-2',
           )}
         >
           {post.images.slice(0, 3).map((src, i) => (
+            <div key={i} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`${post.title} fotoğraf ${i + 1}`} loading="lazy" />
+              {!full && i === 2 && totalImages > 3 && (
+                <Link href={postHref(post.id)} className="absolute inset-0 flex items-center justify-center bg-black/50 text-2xl font-semibold text-white hover:no-underline" aria-label={`${totalImages - 3} fotoğraf daha`}>
+                  +{totalImages - 3}
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {full && totalImages > 3 && (
+        <div className="mt-0.5 grid grid-cols-3 gap-0.5">
+          {post.images.slice(3).map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt={`${post.title} fotoğraf ${i + 1}`} loading="lazy" />
+            <img key={i} src={src} alt={`${post.title} fotoğraf ${i + 4}`} loading="lazy" className="aspect-square size-full object-cover" />
           ))}
         </div>
       )}
@@ -185,18 +244,18 @@ export default function PostCard({ post: initial, full = false, initialComments,
       </div>
 
       <div className="mx-3 flex border-t py-1">
-        <button type="button" className={cn(action, supported && 'text-brand')} onClick={support}>
+        <button type="button" className={cn(action, supported && 'text-brand')} onClick={support} aria-label="Destek ol" aria-pressed={supported}>
           <Icon name={supported ? 'heart' : 'heartOutline'} size={20} /><span className="hidden md:inline">Destek ol</span>
         </button>
-        <button type="button" className={action} onClick={() => openComments('yorum')}>
+        <button type="button" className={action} onClick={() => openComments('yorum')} aria-label="Yorum yap">
           <Icon name="comment" size={20} /><span className="hidden md:inline">Yorum yap</span>
         </button>
         {post.status === 'aktif' && !isOwner && (
-          <button type="button" className={cn(action, 'text-danger hover:bg-danger-soft hover:text-danger')} onClick={() => openComments('gordum')}>
+          <button type="button" className={cn(action, 'text-danger hover:bg-danger-soft hover:text-danger')} onClick={() => openComments('gordum')} aria-label={post.type === 'kayip' ? 'Gördüm!' : 'Benim!'}>
             <Icon name="eye" size={20} /><span className="hidden md:inline">{post.type === 'kayip' ? 'Gördüm!' : 'Benim!'}</span>
           </button>
         )}
-        <button type="button" className={action} onClick={share}>
+        <button type="button" className={action} onClick={share} aria-label="Paylaş">
           <Icon name="share" size={20} /><span className="hidden md:inline">{copied ? 'Kopyalandı' : 'Paylaş'}</span>
         </button>
       </div>
