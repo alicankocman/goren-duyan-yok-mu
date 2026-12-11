@@ -10,14 +10,13 @@ import { Button, buttonClass } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { PageLayout } from '@/components/ui/PageLayout';
+import { SelectMenu } from '@/components/ui/SelectMenu';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { CATEGORIES, categoryOf, CITIES } from '@/lib/config';
 import type { Post } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-const selectClass = 'max-w-[125px] rounded border border-black/30 bg-white px-1.5 py-1 text-[13px]';
 
 export default function FeedPage() {
   const params = useSearchParams();
@@ -118,19 +117,39 @@ export default function FeedPage() {
             <button key={v} type="button" className={pill(filters.type === v)} aria-pressed={filters.type === v} onClick={() => setFilter('type', v)}>{l}</button>
           ))}
         </div>
-        <select className={cn(selectClass, 'md:hidden')} value={filters.category} onChange={(e) => setFilter('category', e.target.value)} aria-label="Kategori filtresi">
-          <option value="">Tüm kategoriler</option>
-          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-        <select className={cn(selectClass, 'md:ml-auto')} value={filters.city} onChange={(e) => setFilter('city', e.target.value)} aria-label="Şehir filtresi">
-          <option value="">Tüm şehirler</option>
-          {CITIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select className={selectClass} value={filters.status} onChange={(e) => setFilter('status', e.target.value)} aria-label="Durum filtresi">
-          <option value="">Her durum</option>
-          <option value="aktif">Aktif</option>
-          <option value="cozuldu">Çözüldü</option>
-        </select>
+        <SelectMenu
+          className="md:hidden"
+          value={filters.category}
+          onChange={(v) => setFilter('category', v)}
+          placeholder="Tüm kategoriler"
+          aria-label="Kategori filtresi"
+          options={[
+            { value: '', label: 'Tüm kategoriler' },
+            ...CATEGORIES.map((c) => ({ value: c.id, label: `${c.icon} ${c.label}` })),
+          ]}
+        />
+        <SelectMenu
+          className="md:ml-auto max-w-[9.5rem]"
+          value={filters.city}
+          onChange={(v) => setFilter('city', v)}
+          placeholder="Tüm şehirler"
+          aria-label="Şehir filtresi"
+          searchable
+          searchPlaceholder="Şehir ara…"
+          panelClassName="w-56"
+          options={[{ value: '', label: 'Tüm şehirler' }, ...CITIES.map((c) => ({ value: c, label: c }))]}
+        />
+        <SelectMenu
+          value={filters.status}
+          onChange={(v) => setFilter('status', v)}
+          placeholder="Her durum"
+          aria-label="Durum filtresi"
+          options={[
+            { value: '', label: 'Her durum' },
+            { value: 'aktif', label: 'Aktif' },
+            { value: 'cozuldu', label: 'Çözüldü' },
+          ]}
+        />
       </div>
 
       {(filters.q || filters.category) && (
