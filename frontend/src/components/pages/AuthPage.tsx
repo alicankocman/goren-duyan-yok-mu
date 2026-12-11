@@ -104,8 +104,8 @@ export default function AuthPage({ mode }: { mode: 'giris' | 'kayit' }) {
         {DEMO_MODE && (step === 'giris' || step === 'kayit') && (
           <p className="my-2 rounded-md bg-warn-soft px-3 py-2 text-xs text-warn">Demo modu: herhangi bir e-posta ve 8+ karakterli şifre ile giriş yapabilirsiniz.</p>
         )}
-        {info && <p className="my-2 rounded-md bg-brand-soft px-3 py-2 text-[13px] text-brand-dark">{info}</p>}
-        {error && <p className="my-1 text-[13px] text-danger">{error}</p>}
+        {info && <p role="status" className="my-2 rounded-md bg-brand-soft px-3 py-2 text-[13px] text-brand-dark">{info}</p>}
+        {error && <p role="alert" className="my-1 text-[13px] text-danger">{error}</p>}
 
         {step === 'giris' && (
           <form className="mt-4" onSubmit={login}>
@@ -128,7 +128,7 @@ export default function AuthPage({ mode }: { mode: 'giris' | 'kayit' }) {
             <Field label="E-posta"><input className={`${inputClass} p-3`} type="email" required value={f.email} onChange={set('email')} /></Field>
             <Field label="Doğrulama kodu"><input className={`${inputClass} p-3`} required inputMode="numeric" value={f.code} onChange={set('code')} autoComplete="one-time-code" /></Field>
             <Button type="submit" size="lg" className={submitClass} disabled={busy}>Doğrula</Button>
-            <button type="button" className={`${linkBtn} mt-3`} onClick={() => resend()}>Kodu tekrar gönder</button>
+            <button type="button" className={`${linkBtn} mt-3`} disabled={busy || !f.email} onClick={() => resend()}>Kodu tekrar gönder</button>
           </form>
         )}
         {step === 'unuttum' && (
@@ -143,6 +143,19 @@ export default function AuthPage({ mode }: { mode: 'giris' | 'kayit' }) {
             <Field label="Yeni şifre"><input className={`${inputClass} p-3`} type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
             <Button type="submit" size="lg" className={submitClass} disabled={busy}>Şifreyi güncelle</Button>
           </form>
+        )}
+        {(step === 'dogrula' || step === 'unuttum' || step === 'sifirla') && (
+          <button
+            type="button"
+            className={`${linkBtn} mt-3 block`}
+            onClick={() => {
+              setStep('giris');
+              setError('');
+              setInfo('');
+            }}
+          >
+            ← Girişe dön
+          </button>
         )}
       </Card>
       <p className="mt-6 text-base">

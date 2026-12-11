@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import type { CommentType, Post, PostComment } from '@/lib/types';
-import { cn, timeAgo, userHref } from '@/lib/utils';
+import { cn, postHref, timeAgo, userHref } from '@/lib/utils';
 import { Avatar } from './ui/Avatar';
 import { Button, linkBtnClass } from './ui/Button';
 import { Spinner } from './ui/Spinner';
@@ -27,20 +27,28 @@ export default function Comments({ post, initial, mode, setMode, onAdded }: Comm
   const [where, setWhere] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Detay sayfası açılır açılmaz odaklanma: sayfa kayar, mobilde klavye açılır
+  const skipFocus = useRef(!!initial);
   const isSighting = mode === 'gordum';
 
   useEffect(() => {
-    if (!initial) api.getPost(post.id).then((r) => setComments(r.comments)).catch(() => setComments([]));
+    if (!initial) api.getPost(post.id).then((r) => setComments(r.comments)).catch(() => {
+      setLoadError(true);
+      setComments([]);
+    });
   }, [post.id, initial]);
 
   useEffect(() => {
+    if (skipFocus.current && mode === 'yorum') return;
+    skipFocus.current = false;
     if (user) inputRef.current?.focus();
   }, [mode, user]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -78,7 +86,7 @@ export default function Comments({ post, initial, mode, setMode, onAdded }: Comm
             <Avatar name={profile?.name || user.name || '?'} src={profile?.avatar} size={40} />
             <div className="flex flex-1 flex-col gap-1.5">
               {isSighting && post.type === 'kayip' && (
-                <input className={cn(textField, fieldRadius)} value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Nerede gördünüz? (ör. Moda Parkı girişi)" maxLength={200} />
+                <input className={cn(textField, fieldRadius)} value={where} onChange={(e) => setWhere(e.target.value)} placeholder="Nerede gördünüz? (ör. Moda Parkı girişi)" maxLength={200} aria-label="Görüldüğü yer" />
               )}
               <textarea
                 ref={inputRef}
@@ -88,10 +96,11 @@ export default function Comments({ post, initial, mode, setMode, onAdded }: Comm
                 onChange={(e) => setText(e.target.value)}
                 placeholder={isSighting ? 'Ayrıntıları yazın…' : 'Yorum ekleyin…'}
                 maxLength={1000}
+                aria-label={isSighting ? 'İhbar ayrıntıları' : 'Yorum'}
               />
             </div>
           </div>
-          {error && <p className="my-1 text-[13px] text-danger">{error}</p>}
+          {error && <p role="alert" className="my-1 text-[13px] text-danger">{error}</p>}
           {text.trim() && (
             <div className="mt-2 flex justify-end">
               <Button type="submit" size="sm" disabled={busy}>{busy ? 'Gönderiliyor…' : isSighting ? 'İhbarı gönder' : 'Gönder'}</Button>
@@ -100,10 +109,11 @@ export default function Comments({ post, initial, mode, setMode, onAdded }: Comm
         </form>
       ) : (
         <p className="text-xs text-muted">
-          <Link href="/giris/" className="font-semibold text-brand">Giriş yapın</Link>, yorum yazın veya “Gördüm!” ihbarında bulunun.
+          <Link href={`/giris/?next=${encodeURIComponent(postHref(post.id))}`} className="font-semibold text-brand">Giriş yapın</Link>, yorum yazın veya “Gördüm!” ihbarında bulunun.
         </p>
       )}
 
+      {loadError && <p role="alert" className="my-2 text-[13px] text-danger">Yorumlar yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>}
       {comments === null ? (
         <Spinner />
       ) : (

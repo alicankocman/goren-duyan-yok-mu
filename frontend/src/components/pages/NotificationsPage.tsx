@@ -18,12 +18,15 @@ export default function NotificationsPage() {
   const router = useRouter();
   const [items, setItems] = useState<AppNotification[] | null>(null);
 
+  const [error, setError] = useState('');
+
   useEffect(() => {
     if (!user) return;
+    setError('');
     api.getNotifications().then((r) => {
       setItems(r.items);
       if (r.unread) api.markNotificationsRead().catch(() => {});
-    }).catch(() => setItems([]));
+    }).catch((e: Error) => setError(e.message));
   }, [user]);
 
   useEffect(() => {
@@ -34,7 +37,8 @@ export default function NotificationsPage() {
     <PageLayout left={<ProfileCard />} right={<RightRail />}>
       <Card className="overflow-hidden pb-1">
         <h2 className="m-0 px-4 pt-4 pb-2 text-base font-semibold">Bildirimler</h2>
-        {items === null && <Spinner />}
+        {items === null && !error && <Spinner />}
+        {error && <p role="alert" className="px-4 py-8 text-center text-danger">Bildirimler yüklenemedi: {error}</p>}
         {items?.length === 0 && (
           <p className="px-4 py-8 text-center text-muted">Henüz bildiriminiz yok. İlanlarınıza yorum veya “Gördüm!” ihbarı geldiğinde burada göreceksiniz.</p>
         )}
