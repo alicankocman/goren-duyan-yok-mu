@@ -13,7 +13,8 @@ import { buttonClass } from './ui/Button';
 import { Card } from './ui/Card';
 import { Icon } from './ui/Icon';
 
-const profileCover = 'h-[4.25rem] bg-linear-to-br from-[#8aa6c8] via-[#4a7ab8] to-brand';
+const profileCoverStrip = 'relative h-[4.25rem] overflow-hidden';
+const profileCoverFallback = 'bg-linear-to-br from-[#8aa6c8] via-[#4a7ab8] to-brand';
 
 /** Sol kartta bio: tek satır önizleme; tam metin profil sayfasında */
 function bioPreviewLine(bio: string) {
@@ -62,7 +63,7 @@ export function ProfileCard() {
   if (!user) {
     return (
       <Card className="overflow-hidden text-center">
-        <div className={profileCover} />
+        <div className={cn(profileCoverStrip, profileCoverFallback)} />
         <div className="px-4 pb-4 pt-4">
           <p className="mb-2 text-2xl" aria-hidden>🔍</p>
           <h3 className="mb-1 text-[15px] font-semibold">Kaybettiğin bir şey mi var?</h3>
@@ -85,8 +86,12 @@ export function ProfileCard() {
 
   return (
     <Card className="w-full min-w-0 overflow-hidden text-center">
-      <div className={profileCover} />
-      <div className="min-w-0 border-b border-line px-3 pb-3">
+      <div className={cn(profileCoverStrip, !profile?.cover && profileCoverFallback)}>
+        {profile?.cover ? (
+          <img src={profile.cover} alt="" className="absolute inset-0 z-0 size-full object-cover" />
+        ) : null}
+      </div>
+      <div className="relative z-10 min-w-0 border-b border-line bg-white px-3 pb-3">
         <Link href="/profil/" className="-mt-[2.35rem] mb-1.5 inline-block hover:no-underline">
           <Avatar name={name} src={profile?.avatar} size={74} ring />
         </Link>

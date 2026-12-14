@@ -76,6 +76,7 @@ export interface Profile {
   city: string;
   bio: string;
   avatar: string;
+  cover?: string;
   createdAt?: string;
 }
 
