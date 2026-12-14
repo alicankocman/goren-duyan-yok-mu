@@ -46,6 +46,14 @@ export interface PostInput {
   details: Record<string, string>;
 }
 
+export interface PostSupporter {
+  id: string;
+  name: string;
+  headline?: string;
+  avatar?: string;
+  supportedAt: string;
+}
+
 export interface PostComment {
   id: string;
   postId: string;
@@ -138,6 +146,10 @@ export interface Api {
   deletePost(id: string): Promise<unknown>;
   addComment(id: string, data: { text: string; type?: CommentType; location?: string }): Promise<{ comment: PostComment }>;
   toggleSupport(id: string): Promise<{ supported: boolean; supportCount: number }>;
+  getPostSupporters(
+    id: string,
+    params?: { limit?: number; cursor?: string; q?: string },
+  ): Promise<{ items: PostSupporter[]; nextCursor: string | null; total?: number }>;
   getMySupports(): Promise<{ postIds: string[] }>;
   getMe(): Promise<{ profile: Profile; posts: Post[] }>;
   updateMe(data: Partial<Profile>): Promise<{ profile: Profile }>;

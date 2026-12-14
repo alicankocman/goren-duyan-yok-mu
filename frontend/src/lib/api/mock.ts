@@ -57,7 +57,13 @@ function seed(): DB {
     cm('c2', 'p1', 'yorum', 'Paylaştım, umarım en kısa sürede bulunur.', 'u3', 1),
     cm('c3', 'p2', 'yorum', 'Kızılay tarafındaki gruplarda da paylaştım geçmiş olsun.', 'u4', 8),
   ];
-  return { users, posts, comments, supports: {}, notifications: {} };
+  return {
+    users,
+    posts,
+    comments,
+    supports: { u2: ['p1', 'p4'], u3: ['p1', 'p2'], u4: ['p1', 'p2', 'p3'], u1: ['p2'] },
+    notifications: {},
+  };
 }
 
 const load = (): DB => {
@@ -259,6 +265,40 @@ export const mockApi: Api = {
   async getMySupports() {
     const u = me();
     return { postIds: load().supports[u.id] || [] };
+  },
+  async getPostSupporters(postId, params = {}) {
+    await delay(100);
+    const db = load();
+    if (!db.posts.some((p) => p.id === postId)) throw err(404, 'İlan bulunamadı');
+    const items = Object.entries(db.supports)
+      .filter(([, ids]) => ids.includes(postId))
+      .map(([userId]) => {
+        const prof = db.users[userId];
+        return {
+          id: userId,
+          name: prof?.name || 'Kullanıcı',
+          headline: prof?.headline,
+          avatar: prof?.avatar,
+          supportedAt: prof?.createdAt || ago(1),
+        };
+      })
+      .sort((a, b) => b.supportedAt.localeCompare(a.supportedAt));
+    const q = (params.q || '').trim().toLocaleLowerCase('tr-TR');
+    const filtered = q
+      ? items.filter(
+          (i) =>
+            i.name.toLocaleLowerCase('tr-TR').includes(q) ||
+            (i.headline || '').toLocaleLowerCase('tr-TR').includes(q),
+        )
+      : items;
+    const limit = Math.min(50, params.limit ?? 20);
+    const start = params.cursor ? parseInt(params.cursor, 10) || 0 : 0;
+    const page = filtered.slice(start, start + limit);
+    return {
+      items: page,
+      nextCursor: start + limit < filtered.length ? String(start + limit) : null,
+      total: q ? filtered.length : undefined,
+    };
   },
   async getMe() {
     await delay();

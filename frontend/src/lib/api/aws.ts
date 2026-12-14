@@ -10,7 +10,9 @@ async function request<T>(method: string, path: string, body?: unknown, { auth =
   if (session?.idToken) headers.Authorization = `Bearer ${session.idToken}`;
   else if (auth) throw new ApiError('Lütfen giriş yapın', { status: 401 });
 
-  const res = await fetch(API_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  // trailingSlash + proxy: /supporters/?q= -> /supporters?q= (API Gateway exact path)
+  const url = (API_URL + path).replace(/\/+(?=\?)/, '');
+  const res = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (res.status === 204) return null as T;
   const data = (await res.json().catch(() => ({}))) as { message?: string; errors?: Record<string, string> };
   if (!res.ok) throw new ApiError(data.message || 'Bir hata oluştu', { status: res.status, errors: data.errors });
@@ -32,6 +34,7 @@ export const awsApi: Api = {
   deletePost: (id) => request('DELETE', `/posts/${id}`, undefined, { auth: true }),
   addComment: (id, data) => request('POST', `/posts/${id}/comments`, data, { auth: true }),
   toggleSupport: (id) => request('POST', `/posts/${id}/support`, {}, { auth: true }),
+  getPostSupporters: (id, params = {}) => request('GET', `/posts/${id}/supporters${qs(params)}`),
   getMySupports: () => request('GET', '/me/supports', undefined, { auth: true }),
   getMe: () => request('GET', '/me', undefined, { auth: true }),
   updateMe: (data) => request('PUT', '/me', data, { auth: true }),

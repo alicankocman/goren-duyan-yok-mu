@@ -14,6 +14,7 @@ import { PostImages, type PostGalleryVariant } from './PostImages';
 import { Avatar } from './ui/Avatar';
 import { Badge } from './ui/Badge';
 import { iconBtnClass, linkBtnClass } from './ui/Button';
+import { PostSupportersList } from './PostSupportersList';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Card } from './ui/Card';
 import { Icon } from './ui/Icon';
@@ -27,6 +28,7 @@ interface PostCardProps {
   initialComments?: PostComment[];
   onChange?: (p: Post) => void;
   onDelete?: (id: string) => void;
+  className?: string;
 }
 
 const chip = 'inline-flex items-center gap-1 rounded-full bg-[#eef3f8] px-2.5 py-0.5 text-xs font-semibold text-muted hover:bg-[#dce6f1] hover:no-underline';
@@ -40,6 +42,7 @@ export default function PostCard({
   initialComments,
   onChange,
   onDelete,
+  className,
 }: PostCardProps) {
   const { refreshStats } = useShell();
   const [post, setPost] = useState(initial);
@@ -50,6 +53,7 @@ export default function PostCard({
   const [deleteAsk, setDeleteAsk] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showSupporters, setShowSupporters] = useState(false);
   const { user, supports, markSupport } = useAuth();
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -154,7 +158,7 @@ export default function PostCard({
   const showPhone = full && !!post.contactPhone && !!user;
 
   return (
-    <Card as="article" className="overflow-visible">
+    <Card as="article" className={cn('overflow-visible', className)}>
       <header className="relative flex gap-2 px-4 pt-3">
         <Link href={userHref(post.authorId)}><Avatar name={post.authorName} src={post.authorAvatar} size={48} /></Link>
         <div className="min-w-0 flex-1 leading-[1.33]">
@@ -212,10 +216,14 @@ export default function PostCard({
           {resolved && '🎉 '}
           {full ? post.title : <Link href={postHref(post.id)}>{post.title}</Link>}
         </h2>
-        <p className="mb-2 [overflow-wrap:anywhere] whitespace-pre-wrap">
+        <div className="mb-2 [overflow-wrap:anywhere] whitespace-pre-wrap">
           {expanded || !long ? post.description : `${post.description.slice(0, 260)}… `}
-          {long && !expanded && <button type="button" className={linkBtnClass} onClick={() => setExpanded(true)}>…devamını gör</button>}
-        </p>
+          {long && !expanded && (
+            <button type="button" className={linkBtnClass} onClick={() => setExpanded(true)}>
+              …devamını gör
+            </button>
+          )}
+        </div>
         {(details.length > 0 || post.location || post.eventDate || showPhone) && (
           <dl className="mt-2 mb-1 grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-md border bg-slate-50 px-3 py-2.5 md:grid-cols-2">
             {post.location && <Fact label={<><Icon name="pin" size={14} /> {post.type === 'kayip' ? 'Son görüldüğü yer' : 'Bulunduğu yer'}</>}>{post.location}</Fact>}
@@ -237,7 +245,15 @@ export default function PostCard({
       />
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted">
-        {post.supportCount > 0 && <span>💙 {post.supportCount} kişi destek oldu</span>}
+        {post.supportCount > 0 && (
+          <button
+            type="button"
+            className="text-left hover:text-brand hover:underline"
+            onClick={() => setShowSupporters(true)}
+          >
+            💙 {post.supportCount.toLocaleString('tr-TR')} kişi destek oldu
+          </button>
+        )}
         <span className="flex-1" />
         {post.sightingCount > 0 && <span className="font-semibold text-danger">👀 {post.sightingCount} görme ihbarı</span>}
         {post.commentCount > 0 && <button type="button" className="hover:text-brand hover:underline" onClick={() => setShowComments(true)}>{post.commentCount} yorum</button>}
@@ -269,6 +285,13 @@ export default function PostCard({
           onAdded={(c) => update({ ...post, commentCount: post.commentCount + 1, sightingCount: (post.sightingCount || 0) + (c.type === 'gordum' ? 1 : 0) })}
         />
       )}
+
+      <PostSupportersList
+        open={showSupporters}
+        postId={post.id}
+        supportCount={post.supportCount}
+        onClose={() => setShowSupporters(false)}
+      />
 
       <ConfirmDialog
         open={deleteAsk}
