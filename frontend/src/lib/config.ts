@@ -2,7 +2,11 @@ import type { CategoryId, PostType } from './types';
 
 // NEXT_PUBLIC_* degiskenleri derleme sirasinda tarayici koduna gomulur.
 const API_URL_DIRECT = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
-/** Dev'de tarayici istekleri next.config rewrites ile /aws-api uzerinden gider. */
+/**
+ * Dev'de /aws-api rewrite: tarayici same-origin kalir, CORS preflight olmaz.
+ * (Dogrudan execute-api URL'sinde Gateway/Lambda hatalari bazen ACAO header'i dondurmez.)
+ * trailingSlash: aws.ts sondaki / kirpar; next.config rewrite slash'li URL'yi API'ye slash'siz iletir.
+ */
 export const API_URL =
   process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && API_URL_DIRECT
     ? '/aws-api'

@@ -283,6 +283,7 @@ export default function PostCard({
           mode={commentMode}
           setMode={setCommentMode}
           onAdded={(c) => update({ ...post, commentCount: post.commentCount + 1, sightingCount: (post.sightingCount || 0) + (c.type === 'gordum' ? 1 : 0) })}
+          onDeleted={(info) => update({ ...post, commentCount: info.commentCount, sightingCount: info.sightingCount })}
         />
       )}
 
