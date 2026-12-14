@@ -12,7 +12,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // Local dev: tarayici ayni origin uzerinden API'ye gider (CORS gerekmez).
     if (process.env.NODE_ENV !== 'development' || !apiBase) return [];
-    return [{ source: '/aws-api/:path*', destination: `${apiBase}/:path*` }];
+    return [
+      { source: '/aws-api/:path*/', destination: `${apiBase}/:path*` },
+      { source: '/aws-api/:path*', destination: `${apiBase}/:path*` },
+    ];
   },
 };
 
