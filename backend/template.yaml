@@ -339,6 +339,14 @@ Resources:
             Method: GET
             Auth:
               Authorizer: NONE
+        ListPostSupporters:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /posts/{id}/supporters
+            Method: GET
+            Auth:
+              Authorizer: NONE
         GetUser:
           Type: HttpApi
           Properties:
