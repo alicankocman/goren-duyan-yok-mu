@@ -1,7 +1,7 @@
-import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { ddb, TABLE, keys, now, newId, clean } from '../lib/db.js';
 import { ok, created, HttpError, requireUser, encodeCursor, decodeCursor } from '../lib/http.js';
-import { validateComment } from '../lib/validate.js';
+import { validateComment, validateCommentUpdate } from '../lib/validate.js';
 import { getProfile } from './users.js';
 
 const NOTIF_TTL_DAYS = 90;
@@ -19,10 +19,107 @@ async function notify(toUserId, data) {
   }));
 }
 
-// POST /posts/{id}/comments   { text, type: 'yorum' | 'gordum', location? }
+async function findCommentOnPost(postId, commentId) {
+  let lastKey;
+  do {
+    const res = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)',
+      ExpressionAttributeValues: { ':pk': `POST#${postId}`, ':p': 'COMMENT#' },
+      ExclusiveStartKey: lastKey,
+    }));
+    const hit = (res.Items || []).find((i) => i.id === commentId);
+    if (hit) return hit;
+    lastKey = res.LastEvaluatedKey;
+  } while (lastKey);
+  return null;
+}
+
+async function saveCommentUpdate(user, postId, commentId, body) {
+  const existing = await findCommentOnPost(postId, commentId);
+  if (!existing) throw new HttpError(404, 'Yorum bulunamadı');
+  if (existing.authorId !== user.id) throw new HttpError(403, 'Bu yorumu düzenleme yetkiniz yok');
+
+  const data = validateCommentUpdate(body, { type: existing.type });
+  const editedAt = now();
+  const names = { '#text': 'text' };
+  const values = { ':text': data.text, ':ea': editedAt };
+  let updateExpression = 'SET #text = :text, editedAt = :ea';
+  if (existing.type === 'gordum' && data.location !== undefined) {
+    names['#loc'] = 'location';
+    values[':loc'] = data.location;
+    updateExpression += ', #loc = :loc';
+  }
+
+  const { Attributes } = await ddb.send(new UpdateCommand({
+    TableName: TABLE,
+    Key: { PK: existing.PK, SK: existing.SK },
+    UpdateExpression: updateExpression,
+    ExpressionAttributeNames: names,
+    ExpressionAttributeValues: values,
+    ReturnValues: 'ALL_NEW',
+  }));
+
+  return ok({ comment: clean(Attributes) });
+}
+
+async function removeComment(user, postId, commentId) {
+  const existing = await findCommentOnPost(postId, commentId);
+  if (!existing) throw new HttpError(404, 'Yorum bulunamadı');
+
+  const { Item: postMeta } = await ddb.send(new GetCommand({
+    TableName: TABLE, Key: keys.post(postId), ProjectionExpression: 'authorId',
+  }));
+  const ownsComment = existing.authorId === user.id;
+  const ownsPost = postMeta?.authorId === user.id;
+  if (!ownsComment && !ownsPost) throw new HttpError(403, 'Bu yorumu silme yetkiniz yok');
+
+  const decSighting = existing.type === 'gordum';
+  try {
+    await ddb.send(new TransactWriteCommand({
+      TransactItems: [
+        {
+          Delete: {
+            TableName: TABLE,
+            Key: { PK: existing.PK, SK: existing.SK },
+            ConditionExpression: 'attribute_exists(PK)',
+          },
+        },
+        {
+          Update: {
+            TableName: TABLE, Key: keys.post(postId),
+            UpdateExpression: 'ADD commentCount :neg' + (decSighting ? ', sightingCount :neg' : ''),
+            ConditionExpression: 'attribute_exists(PK)',
+            ExpressionAttributeValues: { ':neg': -1 },
+          },
+        },
+      ],
+    }));
+  } catch (e) {
+    if (e.name === 'TransactionCanceledException') throw new HttpError(409, 'Yorum silinemedi, lütfen tekrar deneyin');
+    throw e;
+  }
+
+  const { Item: post } = await ddb.send(new GetCommand({
+    TableName: TABLE, Key: keys.post(postId), ProjectionExpression: 'commentCount, sightingCount',
+  }));
+  return ok({
+    id: commentId,
+    type: existing.type,
+    commentCount: Math.max(0, post?.commentCount || 0),
+    sightingCount: Math.max(0, post?.sightingCount || 0),
+  });
+}
+
+// POST /posts/{id}/comments   yeni | düzenle { commentId, text } | sil { commentId, delete: true }
 export async function addComment(event, body) {
   const user = requireUser(event);
   const postId = event.pathParameters.id;
+  if (body?.commentId) {
+    if (body.delete === true) return removeComment(user, postId, body.commentId);
+    return saveCommentUpdate(user, postId, body.commentId, body);
+  }
+
   const data = validateComment(body);
   const profile = await getProfile(user);
   const ts = now();
@@ -62,6 +159,18 @@ export async function addComment(event, body) {
     }).catch((e) => console.error('notify failed', e));
   }
   return created({ comment });
+}
+
+// PATCH /posts/{id}/comments/{commentId}   { text, location? }
+export async function updateComment(event, body) {
+  const user = requireUser(event);
+  return saveCommentUpdate(user, event.pathParameters.id, event.pathParameters.commentId, body);
+}
+
+// DELETE /posts/{id}/comments/{commentId}
+export async function deleteComment(event) {
+  const user = requireUser(event);
+  return removeComment(user, event.pathParameters.id, event.pathParameters.commentId);
 }
 
 // POST /posts/{id}/support   -> "Destek ol" (paylasarak yayilmasina yardim et) ac/kapat

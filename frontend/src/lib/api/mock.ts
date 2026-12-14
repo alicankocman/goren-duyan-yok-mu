@@ -28,7 +28,7 @@ const byNewest = (a: { createdAt: string }, b: { createdAt: string }) => b.creat
 
 function seed(): DB {
   const mk = (id: string, name: string, email: string, headline: string, city: string, hours: number): Profile => ({
-    id, name, email, headline, city, bio: '', avatar: '', createdAt: ago(hours),
+    id, name, email, headline, city, bio: '', avatar: '', cover: '', createdAt: ago(hours),
   });
   const users: Record<string, Profile> = {
     u1: mk('u1', 'Ayşe Yılmaz', 'ayse@ornek.com', "Pamuk'un annesi · Kadıköy", 'İstanbul', 900),
@@ -94,7 +94,7 @@ function me() {
   return s.user;
 }
 const blankProfile = (id: string, name: string, email: string): Profile => ({
-  id, name, email, headline: '', city: '', bio: '', avatar: '', createdAt: new Date().toISOString(),
+  id, name, email, headline: '', city: '', bio: '', avatar: '', cover: '', createdAt: new Date().toISOString(),
 });
 
 function validate(b: Partial<Post>, partial = false) {
@@ -219,9 +219,16 @@ export const mockApi: Api = {
     save(db);
     return null;
   },
-  async addComment(id, { text, type = 'yorum', location }) {
+  async addComment(id, body) {
+    const { text, type = 'yorum', location, commentId } = body as {
+      text: string;
+      type?: PostComment['type'];
+      location?: string;
+      commentId?: string;
+    };
     await delay();
     const u = me();
+    if (commentId) return mockApi.updateComment(id, commentId, { text, location });
     if (!text?.trim()) throw err(422, 'Yorum boş olamaz');
     const db = load();
     const p = db.posts.find((x) => x.id === id);
@@ -243,6 +250,39 @@ export const mockApi: Api = {
     }
     save(db);
     return { comment };
+  },
+  async updateComment(postId, commentId, { text, location }) {
+    await delay();
+    const u = me();
+    if (!text?.trim()) throw err(422, 'Yorum boş olamaz');
+    const db = load();
+    const c = db.comments.find((x) => x.id === commentId && x.postId === postId);
+    if (!c) throw err(404, 'Yorum bulunamadı');
+    if (c.authorId !== u.id) throw err(403, 'Bu yorumu düzenleme yetkiniz yok');
+    c.text = text.trim();
+    if (c.type === 'gordum' && location !== undefined) c.location = location;
+    c.editedAt = new Date().toISOString();
+    save(db);
+    return { comment: c };
+  },
+  async deleteComment(postId, commentId) {
+    await delay();
+    const u = me();
+    const db = load();
+    const p = db.posts.find((x) => x.id === postId);
+    const c = db.comments.find((x) => x.id === commentId && x.postId === postId);
+    if (!p || !c) throw err(404, 'Yorum bulunamadı');
+    if (c.authorId !== u.id && p.authorId !== u.id) throw err(403, 'Bu yorumu silme yetkiniz yok');
+    db.comments = db.comments.filter((x) => x.id !== commentId);
+    p.commentCount = Math.max(0, (p.commentCount || 0) - 1);
+    if (c.type === 'gordum') p.sightingCount = Math.max(0, (p.sightingCount || 0) - 1);
+    save(db);
+    return {
+      id: commentId,
+      type: c.type,
+      commentCount: p.commentCount,
+      sightingCount: p.sightingCount || 0,
+    };
   },
   async toggleSupport(id) {
     await delay(80);

@@ -388,6 +388,18 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /posts/{id}/comments
             Method: POST
+        UpdateComment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /posts/{id}/comments/{commentId}
+            Method: PATCH
+        DeleteComment:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /posts/{id}/comments/{commentId}
+            Method: DELETE
         ToggleSupport:
           Type: HttpApi
           Properties:

@@ -19,6 +19,8 @@
   --font-sans: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Fira Sans', Ubuntu, Oxygen, sans-serif;
   --shadow-card: 0 0 0 1px rgb(140 140 140 / 0.2);
   --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.18);
+  /* Navbar: h-[52px] + border-b (StatusNotice toast hizasi) */
+  --app-header-h: 53px;
 
   /* Orijinal tasarimdaki kirilma noktalari: 760px (mobil) ve 1100px (sag panel) */
   --breakpoint-md: 760px;
