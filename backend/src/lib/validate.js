@@ -104,7 +104,8 @@ export function validateProfile(b) {
   if (b.headline !== undefined) out.headline = str(b.headline, 120);
   if (b.city !== undefined) out.city = str(b.city, 40);
   if (b.bio !== undefined) out.bio = str(b.bio, 500);
-  if (b.avatar !== undefined) out.avatar = str(b.avatar, 500);
+  if (b.avatar !== undefined) out.avatar = str(b.avatar, 2048);
+  if (b.cover !== undefined) out.cover = str(b.cover, 2048);
   if (b.phone !== undefined) out.phone = str(b.phone, 20);
   return out;
 }

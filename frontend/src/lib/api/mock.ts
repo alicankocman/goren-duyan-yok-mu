@@ -28,7 +28,7 @@ const byNewest = (a: { createdAt: string }, b: { createdAt: string }) => b.creat
 
 function seed(): DB {
   const mk = (id: string, name: string, email: string, headline: string, city: string, hours: number): Profile => ({
-    id, name, email, headline, city, bio: '', avatar: '', createdAt: ago(hours),
+    id, name, email, headline, city, bio: '', avatar: '', cover: '', createdAt: ago(hours),
   });
   const users: Record<string, Profile> = {
     u1: mk('u1', 'Ayşe Yılmaz', 'ayse@ornek.com', "Pamuk'un annesi · Kadıköy", 'İstanbul', 900),
@@ -94,7 +94,7 @@ function me() {
   return s.user;
 }
 const blankProfile = (id: string, name: string, email: string): Profile => ({
-  id, name, email, headline: '', city: '', bio: '', avatar: '', createdAt: new Date().toISOString(),
+  id, name, email, headline: '', city: '', bio: '', avatar: '', cover: '', createdAt: new Date().toISOString(),
 });
 
 function validate(b: Partial<Post>, partial = false) {

@@ -8,7 +8,7 @@ import { listPostsByUser } from './posts.js';
 export async function getProfile(user) {
   const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: keys.user(user.id) }));
   if (Item) return clean(Item);
-  const profile = { id: user.id, name: user.name, email: user.email, headline: '', city: '', bio: '', avatar: '', createdAt: now() };
+  const profile = { id: user.id, name: user.name, email: user.email, headline: '', city: '', bio: '', avatar: '', cover: '', createdAt: now() };
   await ddb.send(new PutCommand({
     TableName: TABLE, Item: { ...keys.user(user.id), entity: 'User', ...profile },
     ConditionExpression: 'attribute_not_exists(PK)',
