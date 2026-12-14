@@ -15,16 +15,19 @@ function withCors(response, event) {
 }
 import { listPosts, getPost, createPost, updatePost, deletePost, getStats } from './routes/posts.js';
 import { getMe, updateMe, getUserPublic, getNotifications, markNotificationsRead, getMySupports } from './routes/users.js';
-import { addComment, toggleSupport } from './routes/interactions.js';
+import { addComment, updateComment, deleteComment, toggleSupport, listPostSupporters } from './routes/interactions.js';
 import { createUpload } from './routes/uploads.js';
 
 const routes = {
   'GET /posts': listPosts,
   'GET /posts/{id}': getPost,
+  'GET /posts/{id}/supporters': listPostSupporters,
   'POST /posts': createPost,
   'PATCH /posts/{id}': updatePost,
   'DELETE /posts/{id}': deletePost,
   'POST /posts/{id}/comments': addComment,
+  'PATCH /posts/{id}/comments/{commentId}': updateComment,
+  'DELETE /posts/{id}/comments/{commentId}': deleteComment,
   'POST /posts/{id}/support': toggleSupport,
   'GET /stats': getStats,
   'GET /users/{id}': getUserPublic,

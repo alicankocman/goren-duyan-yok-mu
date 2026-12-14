@@ -170,9 +170,16 @@ export default function FeedPage() {
           <Button className="mt-3" onClick={() => load(posts.length > 0 && !!cursor, cursor ?? undefined)}>Tekrar dene</Button>
         </Card>
       )}
-      {posts.map((p) => (
-        <PostCard key={p.id} post={p} onDelete={(id) => setPosts((ps) => ps.filter((x) => x.id !== id))} />
-      ))}
+      <div className="flex flex-col gap-2.5 pb-2">
+        {posts.map((p) => (
+          <PostCard
+            key={p.id}
+            post={p}
+            className="mb-0!"
+            onDelete={(id) => setPosts((ps) => ps.filter((x) => x.id !== id))}
+          />
+        ))}
+      </div>
       {loading && <Spinner />}
       {!loading && !posts.length && !error && (
         <Card className="px-4 py-8 text-center">

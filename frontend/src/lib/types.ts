@@ -46,6 +46,14 @@ export interface PostInput {
   details: Record<string, string>;
 }
 
+export interface PostSupporter {
+  id: string;
+  name: string;
+  headline?: string;
+  avatar?: string;
+  supportedAt: string;
+}
+
 export interface PostComment {
   id: string;
   postId: string;
@@ -57,6 +65,7 @@ export interface PostComment {
   authorHeadline?: string;
   authorAvatar?: string;
   createdAt: string;
+  editedAt?: string;
 }
 
 export interface Profile {
@@ -67,6 +76,7 @@ export interface Profile {
   city: string;
   bio: string;
   avatar: string;
+  cover?: string;
   createdAt?: string;
 }
 
@@ -137,7 +147,20 @@ export interface Api {
   updatePost(id: string, data: Partial<Post>): Promise<{ post: Post }>;
   deletePost(id: string): Promise<unknown>;
   addComment(id: string, data: { text: string; type?: CommentType; location?: string }): Promise<{ comment: PostComment }>;
+  updateComment(
+    postId: string,
+    commentId: string,
+    data: { text: string; location?: string },
+  ): Promise<{ comment: PostComment }>;
+  deleteComment(
+    postId: string,
+    commentId: string,
+  ): Promise<{ id: string; type: CommentType; commentCount: number; sightingCount: number }>;
   toggleSupport(id: string): Promise<{ supported: boolean; supportCount: number }>;
+  getPostSupporters(
+    id: string,
+    params?: { limit?: number; cursor?: string; q?: string },
+  ): Promise<{ items: PostSupporter[]; nextCursor: string | null; total?: number }>;
   getMySupports(): Promise<{ postIds: string[] }>;
   getMe(): Promise<{ profile: Profile; posts: Post[] }>;
   updateMe(data: Partial<Profile>): Promise<{ profile: Profile }>;

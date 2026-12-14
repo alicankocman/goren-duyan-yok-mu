@@ -10,7 +10,7 @@ export async function handler(event) {
     Item: {
       ...keys.user(a.sub), entity: 'User',
       id: a.sub, email: a.email, name: a.name || a.email.split('@')[0],
-      headline: '', city: '', bio: '', avatar: '', createdAt: now(),
+      headline: '', city: '', bio: '', avatar: '', cover: '', createdAt: now(),
     },
     ConditionExpression: 'attribute_not_exists(PK)',
   })).catch((e) => { if (e.name !== 'ConditionalCheckFailedException') throw e; });
