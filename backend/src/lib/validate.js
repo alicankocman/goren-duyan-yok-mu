@@ -84,6 +84,16 @@ export function validateComment(b) {
   return { text, type, location: str(b.location, 200) || undefined };
 }
 
+export function validateCommentUpdate(b, { type = 'yorum' } = {}) {
+  const text = str(b.text, 1000);
+  if (!text) throw new HttpError(422, 'Yorum boş olamaz', { text: 'Yorum boş olamaz' });
+  const out = { text };
+  if (type === 'gordum' && b.location !== undefined) {
+    out.location = str(b.location, 200) || undefined;
+  }
+  return out;
+}
+
 export function validateProfile(b) {
   const out = {};
   if (b.name !== undefined) {
